@@ -1,0 +1,3 @@
+[submodule "ink"]
+	path = apps/ink
+	url = https://github.com/AndreyGladkov/ink.git
