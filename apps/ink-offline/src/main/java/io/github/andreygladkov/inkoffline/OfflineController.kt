@@ -1,5 +1,6 @@
 package io.github.andreygladkov.inkoffline
 
+import io.github.andreygladkov.inkoffline.widget.WidgetContent
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -12,6 +13,7 @@ class OfflineController(
     private val clock: Clock = Clock.systemDefaultZone(),
 ) {
     private var switches = network.switches
+    var onChange: () -> Unit = {}
 
     fun start() {
         network.listen(::onNetworkChanged)
@@ -20,6 +22,19 @@ class OfflineController(
     }
 
     fun toggle() = apply(mode().onUserToggle(store.state, now()))
+
+    fun widgetContent(): WidgetContent {
+        val state = store.state
+        val now = now()
+        return WidgetContent(
+            today = today(),
+            modeOn = state.on,
+            online = switches.online,
+            leavesAt = state.leavesAt,
+            onlineToday = store.onlineDay(today()).total(Instant.now(clock), clock.zone),
+            nextOfflineAt = store.schedule.nextStart(now),
+        )
+    }
 
     fun onShutdown() {
         store.saveOnlineDay(store.onlineDay(today()).update(false, Instant.now(clock), clock.zone), waitForDisk = true)
@@ -31,6 +46,7 @@ class OfflineController(
         switches = current
         if (turnedOn) apply(mode().onNetworkTurnedOnByUser(store.state, now()))
         recordOnline()
+        onChange()
     }
 
     private fun recordOnline() {
@@ -44,6 +60,7 @@ class OfflineController(
             NetworkCommand.TURN_ON -> network.switchAll(on = true)
             null -> Unit
         }
+        onChange()
     }
 
     private fun mode() = OfflineMode(store.schedule)

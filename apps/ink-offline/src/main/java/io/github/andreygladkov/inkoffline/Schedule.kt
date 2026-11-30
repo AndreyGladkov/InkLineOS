@@ -27,10 +27,9 @@ data class Period(val start: LocalDateTime, val end: LocalDateTime) {
 class Schedule(val intervals: List<OfflineInterval>) {
     fun periodAt(time: LocalDateTime): Period? = periodsAround(time).firstOrNull { time in it }
 
-    fun nextChange(time: LocalDateTime): LocalDateTime? {
-        val periods = periodsAround(time)
-        return periods.firstOrNull { time in it }?.end ?: periods.firstOrNull { it.start > time }?.start
-    }
+    fun nextChange(time: LocalDateTime): LocalDateTime? = periodAt(time)?.end ?: nextStart(time)
+
+    fun nextStart(time: LocalDateTime): LocalDateTime? = periodsAround(time).firstOrNull { it.start > time }?.start
 
     private fun periodsAround(time: LocalDateTime): List<Period> {
         val today = time.toLocalDate()

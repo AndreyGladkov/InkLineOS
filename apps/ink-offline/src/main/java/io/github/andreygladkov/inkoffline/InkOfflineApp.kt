@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import androidx.core.content.ContextCompat
+import io.github.andreygladkov.ink.eink.StemFit
+import io.github.andreygladkov.inkoffline.widget.WidgetRefresher
 
 class InkOfflineApp : Application() {
     lateinit var controller: OfflineController
@@ -13,8 +15,12 @@ class InkOfflineApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        StemFit.attach(this)
         controller = OfflineController(OfflineStore(this), AndroidNetwork(this))
+        val refresher = WidgetRefresher(this, controller)
+        controller.onChange = refresher::refresh
         controller.start()
+        refresher.start()
         ContextCompat.registerReceiver(
             this,
             object : BroadcastReceiver() {
