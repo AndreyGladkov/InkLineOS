@@ -1,0 +1,54 @@
+package io.github.andreygladkov.inkoffline
+
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+/** Lives on the main thread for as long as the persistent process does. */
+class OfflineController(
+    private val store: OfflineStore,
+    private val network: AndroidNetwork,
+    private val clock: Clock = Clock.systemDefaultZone(),
+) {
+    private var switches = network.switches
+
+    fun start() {
+        network.listen(::onNetworkChanged)
+        recordOnline()
+        apply(mode().onScheduleTick(store.state, now()))
+    }
+
+    fun toggle() = apply(mode().onUserToggle(store.state, now()))
+
+    fun onShutdown() {
+        store.saveOnlineDay(store.onlineDay(today()).update(false, Instant.now(clock), clock.zone), waitForDisk = true)
+    }
+
+    private fun onNetworkChanged() {
+        val current = network.switches
+        val turnedOn = current.turnedOnSince(switches)
+        switches = current
+        if (turnedOn) apply(mode().onNetworkTurnedOnByUser(store.state, now()))
+        recordOnline()
+    }
+
+    private fun recordOnline() {
+        store.saveOnlineDay(store.onlineDay(today()).update(switches.online, Instant.now(clock), clock.zone))
+    }
+
+    private fun apply(transition: Transition) {
+        store.state = transition.state
+        when (transition.command) {
+            NetworkCommand.TURN_OFF -> network.switchAll(on = false)
+            NetworkCommand.TURN_ON -> network.switchAll(on = true)
+            null -> Unit
+        }
+    }
+
+    private fun mode() = OfflineMode(store.schedule)
+
+    private fun now(): LocalDateTime = LocalDateTime.now(clock)
+
+    private fun today(): LocalDate = LocalDate.now(clock)
+}

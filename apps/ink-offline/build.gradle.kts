@@ -26,7 +26,7 @@ android {
 
     defaultConfig {
         applicationId = "io.github.andreygladkov.inkoffline"
-        minSdk = 30
+        minSdk = 36
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
