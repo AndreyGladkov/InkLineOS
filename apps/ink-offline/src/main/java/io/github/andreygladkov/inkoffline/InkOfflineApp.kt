@@ -16,17 +16,22 @@ class InkOfflineApp : Application() {
     override fun onCreate() {
         super.onCreate()
         StemFit.attach(this)
-        controller = OfflineController(OfflineStore(this), AndroidNetwork(this))
+        controller = OfflineController(OfflineStore(this), AndroidNetwork(this), ScheduleAlarm(this))
         val refresher = WidgetRefresher(this, controller)
-        controller.onChange = refresher::refresh
+        controller.addListener(refresher::refresh)
         controller.start()
         refresher.start()
+        listen(Intent.ACTION_SHUTDOWN) { controller.onShutdown() }
+        listen(Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED) { controller.onScheduleTick() }
+    }
+
+    private fun listen(vararg actions: String, onReceive: () -> Unit) {
         ContextCompat.registerReceiver(
             this,
             object : BroadcastReceiver() {
-                override fun onReceive(context: Context, intent: Intent) = controller.onShutdown()
+                override fun onReceive(context: Context, intent: Intent) = onReceive()
             },
-            IntentFilter(Intent.ACTION_SHUTDOWN),
+            IntentFilter().apply { actions.forEach(::addAction) },
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
     }

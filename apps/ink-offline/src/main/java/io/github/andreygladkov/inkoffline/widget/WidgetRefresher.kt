@@ -36,8 +36,6 @@ class WidgetRefresher(
             IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_SCREEN_OFF)
-                addAction(Intent.ACTION_TIME_CHANGED)
-                addAction(Intent.ACTION_TIMEZONE_CHANGED)
                 addAction(Intent.ACTION_LOCALE_CHANGED)
             },
             ContextCompat.RECEIVER_NOT_EXPORTED,

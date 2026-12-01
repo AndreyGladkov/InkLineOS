@@ -1,8 +1,10 @@
 package io.github.andreygladkov.inkoffline.widget
 
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.util.Log
 import android.util.SizeF
@@ -11,6 +13,7 @@ import androidx.core.content.edit
 import androidx.core.os.BundleCompat
 import io.github.andreygladkov.ink.eink.InkStyle
 import io.github.andreygladkov.inkoffline.R
+import io.github.andreygladkov.inkoffline.ui.MainActivity
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
@@ -50,6 +53,8 @@ object WidgetUpdater {
             val views = RemoteViews(context.packageName, R.layout.widget).apply {
                 setImageViewBitmap(R.id.widget_image, painter.draw(title, details, width, height))
                 setContentDescription(R.id.widget_image, (listOf(title) + details).joinToString(", "))
+                setOnClickPendingIntent(R.id.widget_image, PendingIntent.getActivity(context, 0,
+                    Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE))
             }
             try {
                 manager.updateAppWidget(id, views)

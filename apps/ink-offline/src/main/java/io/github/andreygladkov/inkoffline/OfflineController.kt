@@ -10,29 +10,52 @@ import java.time.LocalDateTime
 class OfflineController(
     private val store: OfflineStore,
     private val network: AndroidNetwork,
+    private val alarm: ScheduleAlarm,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) {
     private var switches = network.switches
-    var onChange: () -> Unit = {}
+    private val listeners = mutableListOf<() -> Unit>()
+
+    val intervals: List<OfflineInterval> get() = store.schedule.intervals
 
     fun start() {
         network.listen(::onNetworkChanged)
         recordOnline()
-        apply(mode().onScheduleTick(store.state, now()))
+        onScheduleTick()
+    }
+
+    fun addListener(listener: () -> Unit) {
+        listeners += listener
+    }
+
+    fun removeListener(listener: () -> Unit) {
+        listeners -= listener
     }
 
     fun toggle() = apply(mode().onUserToggle(store.state, now()))
 
+    fun onScheduleTick() = apply(mode().onScheduleTick(store.state, now()))
+
+    fun saveInterval(index: Int?, interval: OfflineInterval) {
+        val current = intervals
+        store.schedule = Schedule(if (index == null) current + interval else current.mapIndexed { i, old -> if (i == index) interval else old })
+        onScheduleTick()
+    }
+
+    fun deleteInterval(index: Int) {
+        store.schedule = Schedule(intervals.filterIndexed { i, _ -> i != index })
+        onScheduleTick()
+    }
+
     fun widgetContent(): WidgetContent {
         val state = store.state
-        val now = now()
         return WidgetContent(
             today = today(),
             modeOn = state.on,
             online = switches.online,
             leavesAt = state.leavesAt,
             onlineToday = store.onlineDay(today()).total(Instant.now(clock), clock.zone),
-            nextOfflineAt = store.schedule.nextStart(now),
+            nextOfflineAt = store.schedule.nextStart(now()),
         )
     }
 
@@ -44,9 +67,8 @@ class OfflineController(
         val current = network.switches
         val turnedOn = current.turnedOnSince(switches)
         switches = current
-        if (turnedOn) apply(mode().onNetworkTurnedOnByUser(store.state, now()))
         recordOnline()
-        onChange()
+        if (turnedOn) apply(mode().onNetworkTurnedOnByUser(store.state, now())) else changed()
     }
 
     private fun recordOnline() {
@@ -60,7 +82,12 @@ class OfflineController(
             NetworkCommand.TURN_ON -> network.switchAll(on = true)
             null -> Unit
         }
-        onChange()
+        changed()
+    }
+
+    private fun changed() {
+        alarm.set(mode().nextTick(store.state, now()), clock.zone)
+        listeners.toList().forEach { it() }
     }
 
     private fun mode() = OfflineMode(store.schedule)
