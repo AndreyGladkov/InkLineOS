@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">InkLine OS</string>
-    <string name="settings_summary">Offline mode</string>
+    <string name="settings_summary">Offline mode, navigation</string>
     <string name="offline">Offline</string>
     <string name="widget_description">Whether the phone is offline, and how long it has been online today</string>
     <string name="widget_online">Online</string>
@@ -32,4 +32,10 @@
     <string name="days_weekdays">Weekdays</string>
     <string name="days_weekend">Weekends</string>
     <string name="interval_range" translatable="false">%1$s – %2$s</string>
+    <string name="handle_hold_service">InkLine OS navigation</string>
+    <string name="handle_hold_service_description">Holding the navigation handle opens the quick settings.</string>
+    <string name="handle_hold">Holding the navigation handle</string>
+    <string name="handle_hold_on">Opens the quick settings</string>
+    <string name="handle_hold_off">Off</string>
+    <string name="handle_hold_gestures_only">Works only with gesture navigation</string>
 </resources>
