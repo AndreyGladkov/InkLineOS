@@ -19,7 +19,6 @@
     <string name="go_online">Go online</string>
     <string name="new_interval">New interval</string>
     <string name="interval">Interval</string>
-    <string name="save">Save</string>
     <string name="delete">Delete</string>
     <string name="delete_confirm">Tap again to delete</string>
     <string name="interval_start">Start</string>

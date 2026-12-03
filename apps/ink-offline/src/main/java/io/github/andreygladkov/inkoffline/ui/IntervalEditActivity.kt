@@ -1,6 +1,5 @@
 package io.github.andreygladkov.inkoffline.ui
 
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -9,6 +8,7 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import io.github.andreygladkov.ink.eink.InkStyle
+import io.github.andreygladkov.ink.ui.AutosaveActivity
 import io.github.andreygladkov.ink.ui.DatePatterns
 import io.github.andreygladkov.ink.ui.InkButton
 import io.github.andreygladkov.ink.ui.InkButtonRow
@@ -25,12 +25,13 @@ import java.time.DayOfWeek
 import java.time.LocalTime
 import kotlin.math.roundToInt
 
-class IntervalEditActivity : Activity() {
+class IntervalEditActivity : AutosaveActivity() {
     private val controller get() = offlineController
     private var index: Int? = null
     private var start = DEFAULT_START
     private var end = DEFAULT_END
     private var days = DayOfWeek.entries.toSet()
+    private lateinit var opened: List<Any>
     private lateinit var startButton: InkButton
     private lateinit var endButton: InkButton
     private lateinit var nextDay: InkTextView
@@ -44,6 +45,7 @@ class IntervalEditActivity : Activity() {
             end = existing.end
             days = existing.days
         }
+        opened = shown()
         savedInstanceState?.let { saved ->
             start = LocalTime.ofSecondOfDay(saved.getLong(STATE_START))
             end = LocalTime.ofSecondOfDay(saved.getLong(STATE_END))
@@ -80,13 +82,7 @@ class IntervalEditActivity : Activity() {
         showTimes()
     }
 
-    private fun header() = InkHeader.of(this, getString(if (index == null) R.string.new_interval else R.string.interval), ::finish,
-        InkButton(this).apply {
-            setText(R.string.save)
-            setOnClickListener { save() }
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-                .apply { marginEnd = dp(PADDING_DP) }
-        })
+    private fun header() = InkHeader.of(this, getString(if (index == null) R.string.new_interval else R.string.interval), ::leave)
 
     private fun body() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
@@ -156,7 +152,8 @@ class IntervalEditActivity : Activity() {
         nextDay.visibility = if (end < start) View.VISIBLE else View.GONE
     }
 
-    private fun save() {
+    override fun save(): Boolean {
+        if (shown() == opened) return true
         val problem = when {
             start == end -> R.string.interval_error_empty
             days.isEmpty() -> R.string.interval_error_days
@@ -165,11 +162,13 @@ class IntervalEditActivity : Activity() {
         if (problem != null) {
             error.setText(problem)
             error.visibility = View.VISIBLE
-            return
+            return false
         }
         controller.saveInterval(index, OfflineInterval(start, end, days))
-        finish()
+        return true
     }
+
+    override fun shown() = listOf(start, end, days)
 
     private fun wide() = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
 
