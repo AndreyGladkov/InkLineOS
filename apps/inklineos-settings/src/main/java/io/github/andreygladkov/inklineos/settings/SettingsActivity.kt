@@ -12,20 +12,23 @@ import io.github.andreygladkov.inklineos.settings.navigation.HandleHold
 import io.github.andreygladkov.inklineos.settings.offline.offlineController
 import io.github.andreygladkov.inklineos.settings.offline.ui.OfflineActivity
 import io.github.andreygladkov.inklineos.settings.offline.widget.ResourceWords
+import io.github.andreygladkov.inklineos.settings.ui.SwitchRow
 import kotlin.math.roundToInt
 
 class SettingsActivity : Activity() {
     private val onChange = { show() }
     private val handleHold by lazy { HandleHold(this) }
     private lateinit var offline: InkButton
-    private lateinit var handleHoldRow: InkButton
+    private lateinit var handleHoldRow: SwitchRow
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         offline = section { startActivity(OfflineActivity.fromSettings(this)) }
-        handleHoldRow = section {
-            handleHold.isEnabled = !handleHold.isEnabled
-            show()
+        handleHoldRow = SwitchRow(this).apply {
+            setOnClickListener {
+                handleHold.isEnabled = !handleHold.isEnabled
+                show()
+            }
         }
         InkWindow.setContent(this, LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -53,11 +56,9 @@ class SettingsActivity : Activity() {
 
     private fun show() {
         offline.text = twoLines(getString(R.string.offline), offlineController.widgetContent().title(ResourceWords(this)))
-        handleHoldRow.text = twoLines(getString(R.string.handle_hold), getString(when {
-            !handleHold.isEnabled -> R.string.handle_hold_off
-            handleHold.isGestureNavigation -> R.string.handle_hold_on
-            else -> R.string.handle_hold_gestures_only
-        }))
+        handleHoldRow.text = twoLines(getString(R.string.handle_hold),
+            getString(if (handleHold.isGestureNavigation) R.string.handle_hold_on else R.string.handle_hold_gestures_only))
+        handleHoldRow.isChecked = handleHold.isEnabled
     }
 
     private fun section(onClick: () -> Unit) = InkButton(this).apply {

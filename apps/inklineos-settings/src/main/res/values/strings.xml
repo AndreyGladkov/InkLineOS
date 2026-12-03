@@ -33,9 +33,8 @@
     <string name="days_weekend">Weekends</string>
     <string name="interval_range" translatable="false">%1$s – %2$s</string>
     <string name="handle_hold_service">InkLine OS navigation</string>
-    <string name="handle_hold_service_description">Holding the navigation handle opens the quick settings.</string>
+    <string name="handle_hold_service_description">Holding the navigation handle opens the quick settings, and holding or tapping it closes them.</string>
     <string name="handle_hold">Holding the navigation handle</string>
-    <string name="handle_hold_on">Opens the quick settings</string>
-    <string name="handle_hold_off">Off</string>
+    <string name="handle_hold_on">Opens and closes the quick settings</string>
     <string name="handle_hold_gestures_only">Works only with gesture navigation</string>
 </resources>

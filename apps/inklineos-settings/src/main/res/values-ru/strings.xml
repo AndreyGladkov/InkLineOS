@@ -31,9 +31,8 @@
     <string name="days_weekdays">По будням</string>
     <string name="days_weekend">По выходным</string>
     <string name="handle_hold_service">Навигация InkLine OS</string>
-    <string name="handle_hold_service_description">Удержание полоски навигации открывает быстрые настройки.</string>
+    <string name="handle_hold_service_description">Удержание полоски навигации открывает быстрые настройки, удержание или нажатие закрывает их.</string>
     <string name="handle_hold">Удержание полоски навигации</string>
-    <string name="handle_hold_on">Открывает быстрые настройки</string>
-    <string name="handle_hold_off">Выключено</string>
+    <string name="handle_hold_on">Открывает и закрывает быстрые настройки</string>
     <string name="handle_hold_gestures_only">Работает только с навигацией жестами</string>
 </resources>

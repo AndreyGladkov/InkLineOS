@@ -2,9 +2,11 @@ package io.github.andreygladkov.inklineos.settings.navigation
 
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.content.SharedPreferences
 import android.database.ContentObserver
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import android.view.GestureDetector
@@ -15,6 +17,7 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
 import kotlin.math.roundToInt
 
 /**
@@ -25,6 +28,8 @@ import kotlin.math.roundToInt
 class HandleHoldService : AccessibilityService() {
     private val windowManager by lazy { getSystemService(WindowManager::class.java) }
     private val handleHold by lazy { HandleHold(this) }
+    private val keyguard by lazy { getSystemService(KeyguardManager::class.java) }
+    private var openedOnLockScreen = false
     private var strip: View? = null
     private var stripTouchable = true
     private var enabledListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
@@ -67,15 +72,42 @@ class HandleHoldService : AccessibilityService() {
         val detector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
 
+            override fun onSingleTapUp(e: MotionEvent): Boolean {
+                if (isShadeOpen()) closeShade()
+                return true
+            }
+
             override fun onLongPress(e: MotionEvent) {
                 strip?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
+                if (isShadeOpen()) closeShade() else openShade()
             }
         })
         val view = View(this).apply { setOnTouchListener { _, event -> detector.onTouchEvent(event) } }
         stripTouchable = true
         windowManager.addView(view, layoutParams(stripTouchable))
         strip = view
+    }
+
+    // The shade is one SystemUI window for the status bar, the pulled-down shade and the lock screen: it fills
+    // the screen only when pulled down. On the lock screen it always does, and its accessibility tree keeps the
+    // quick settings tiles even when they are folded away, so there only the strip's own opening is known.
+    private fun isShadeOpen(): Boolean {
+        if (keyguard.isKeyguardLocked) return openedOnLockScreen
+        openedOnLockScreen = false
+        val screenHeight = windowManager.maximumWindowMetrics.bounds.height()
+        return windows.any { window ->
+            window.type == AccessibilityWindowInfo.TYPE_SYSTEM && Rect().also(window::getBoundsInScreen).height() == screenHeight
+        }
+    }
+
+    private fun openShade() {
+        performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
+        openedOnLockScreen = keyguard.isKeyguardLocked
+    }
+
+    private fun closeShade() {
+        performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
+        openedOnLockScreen = false
     }
 
     private fun removeStrip() {
