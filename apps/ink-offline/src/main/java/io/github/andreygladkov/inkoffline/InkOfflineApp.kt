@@ -12,6 +12,8 @@ import io.github.andreygladkov.inkoffline.widget.WidgetRefresher
 class InkOfflineApp : Application() {
     lateinit var controller: OfflineController
         private set
+    lateinit var stateAnnouncer: StateAnnouncer
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -19,6 +21,8 @@ class InkOfflineApp : Application() {
         controller = OfflineController(OfflineStore(this), AndroidNetwork(this), ScheduleAlarm(this))
         val refresher = WidgetRefresher(this, controller)
         controller.addListener(refresher::refresh)
+        stateAnnouncer = StateAnnouncer(this, controller)
+        controller.addListener { stateAnnouncer.announce() }
         controller.start()
         refresher.start()
         listen(Intent.ACTION_SHUTDOWN) { controller.onShutdown() }
@@ -38,3 +42,5 @@ class InkOfflineApp : Application() {
 }
 
 val Context.offlineController: OfflineController get() = (applicationContext as InkOfflineApp).controller
+
+val Context.stateAnnouncer: StateAnnouncer get() = (applicationContext as InkOfflineApp).stateAnnouncer

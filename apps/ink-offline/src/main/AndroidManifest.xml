@@ -5,6 +5,8 @@
     <permission
         android:name="io.github.andreygladkov.inkoffline.permission.CONTROL"
         android:protectionLevel="signature|privileged" />
+    <!-- A9 Service listens for the state only from a holder of CONTROL; declaring a permission does not grant it. -->
+    <uses-permission android:name="io.github.andreygladkov.inkoffline.permission.CONTROL" />
 
     <uses-feature
         android:name="android.hardware.telephony"
@@ -57,6 +59,7 @@
             android:permission="io.github.andreygladkov.inkoffline.permission.CONTROL">
             <intent-filter>
                 <action android:name="io.github.andreygladkov.inkoffline.action.TOGGLE" />
+                <action android:name="io.github.andreygladkov.inkoffline.action.REQUEST_STATE" />
             </intent-filter>
         </receiver>
 

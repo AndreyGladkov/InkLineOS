@@ -18,6 +18,8 @@ class OfflineController(
 
     val intervals: List<OfflineInterval> get() = store.schedule.intervals
 
+    val isOn: Boolean get() = store.state.on
+
     fun start() {
         network.listen(::onNetworkChanged)
         recordOnline()
