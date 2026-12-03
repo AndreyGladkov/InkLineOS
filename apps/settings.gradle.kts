@@ -19,4 +19,4 @@ includeBuild("ink") {
     }
 }
 
-include(":ink-offline")
+include(":inklineos-settings")
