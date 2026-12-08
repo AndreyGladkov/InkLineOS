@@ -60,13 +60,7 @@ bash devices/hisense-a9/prep.sh
 
 `prep.sh` делает три образа: `public.img` с Ink-приложениями, `public-no-ink.img` со стоковыми приложениями LineageOS (из Ink остаются InkLine OS Settings и Ink Keyboard) и `own.img`. В `own.img` добавлен `adb_keys` этого Mac.
 
-## Ключи
-
-Ключей в репозитории нет, и класть их сюда нельзя.
-
-- Ключи подписи сборки (`vendor/lineage-priv/keys`) нужны `make`.
-- Ключ платформы для патчера (`platform.pk8` и `platform.x509.pem`) должен совпадать с ключом, которым подписан `framework-res.apk` образа. Иначе SystemUI, TrebleApp и InkLine OS Settings не получат привилегий платформы.
-- Перед пушем проверить, что не попало лишнее: `grep -rlE 'PRIVATE KEY' .`, файлы `*.pk8`, `*.pem`, `adb_keys`.
+Ключей в репозитории нет. `make` подписывает образ своими ключами из `vendor/lineage-priv/keys`. Патчеру нужен ключ платформы (`platform.pk8` и `platform.x509.pem`), которым подписан `framework-res.apk` образа: иначе SystemUI, TrebleApp и InkLine OS Settings не получат привилегий платформы.
 
 ## Новый патч
 

@@ -7,3 +7,11 @@ local.properties
 build
 __pycache__
 ROADMAP.md
+*.pk8
+*.pem
+*.jks
+*.keystore
+*.p12
+adb_keys
+adbkey
+adbkey.pub
