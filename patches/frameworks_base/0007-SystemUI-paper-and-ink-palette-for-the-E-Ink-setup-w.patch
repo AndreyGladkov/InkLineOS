@@ -1,0 +1,194 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrei Gladkov <3080207+AndreyGladkov@users.noreply.github.com>
+Date: Fri, 27 Nov 2026 22:11:04 +0300
+Subject: [PATCH] SystemUI: paper and ink palette for the E-Ink setup wizard
+
+Change-Id: I9d300a9ca712bf3294be66dc68fb25fca5809eaa
+---
+ .../systemui/theme/SetupInkPaletteTest.java   | 54 +++++++++++++++++++
+ .../systemui/theme/SetupInkPalette.java       | 41 ++++++++++++++
+ .../theme/ThemeOverlayController.java         | 23 ++++++--
+ 3 files changed, 114 insertions(+), 4 deletions(-)
+ create mode 100644 packages/SystemUI/multivalentTests/src/com/android/systemui/theme/SetupInkPaletteTest.java
+ create mode 100644 packages/SystemUI/src/com/android/systemui/theme/SetupInkPalette.java
+
+diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/theme/SetupInkPaletteTest.java b/packages/SystemUI/multivalentTests/src/com/android/systemui/theme/SetupInkPaletteTest.java
+new file mode 100644
+index 000000000000..d4f7c07f9df6
+--- /dev/null
++++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/theme/SetupInkPaletteTest.java
+@@ -0,0 +1,54 @@
++/*
++ * Copyright (C) 2026 The LineageOS Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.theme;
++
++import static org.junit.Assert.assertEquals;
++
++import org.junit.Test;
++import org.junit.runner.RunWith;
++import org.junit.runners.JUnit4;
++
++@RunWith(JUnit4.class)
++public class SetupInkPaletteTest {
++
++    @Test
++    public void lightMonochromeTonesBecomeWhite() {
++        assertEquals(0xffffffff, SetupInkPalette.toInk(0xfff1f1f1));
++        assertEquals(0xffffffff, SetupInkPalette.toInk(0xffe2e2e2));
++        assertEquals(0xffffffff, SetupInkPalette.toInk(0xffffffff));
++    }
++
++    @Test
++    public void darkMonochromeTonesBecomeBlack() {
++        assertEquals(0xff000000, SetupInkPalette.toInk(0xff5e5e5e));
++        assertEquals(0xff000000, SetupInkPalette.toInk(0xff1b1b1b));
++        assertEquals(0xff000000, SetupInkPalette.toInk(0xff000000));
++    }
++
++    @Test
++    public void middleGreysStay() {
++        assertEquals(0xffc6c6c6, SetupInkPalette.toInk(0xffc6c6c6));
++        assertEquals(0xff919191, SetupInkPalette.toInk(0xff919191));
++        assertEquals(0xff777777, SetupInkPalette.toInk(0xff777777));
++    }
++
++    @Test
++    public void alphaIsKept() {
++        assertEquals(0x80ffffff, SetupInkPalette.toInk(0x80f1f1f1));
++        assertEquals(0x1f000000, SetupInkPalette.toInk(0x1f1b1b1b));
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/theme/SetupInkPalette.java b/packages/SystemUI/src/com/android/systemui/theme/SetupInkPalette.java
+new file mode 100644
+index 000000000000..6b3112f4576d
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/theme/SetupInkPalette.java
+@@ -0,0 +1,41 @@
++/*
++ * Copyright (C) 2026 The LineageOS Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.theme;
++
++/**
++ * Turns a monochrome system palette into paper and ink for the setup wizard on E-Ink.
++ *
++ * <p>The setup flow is drawn by prebuilt apps (Google SetupWizard, GMS) whose only shared colour
++ * source is the system palette, so this is the one place that reaches all of their screens.
++ */
++final class SetupInkPalette {
++    // Monochrome tones 90 and lighter (backgrounds, surfaces) become white and tones 40 and darker
++    // (text, icons, accent, filled buttons) become black. Tones 50-80 stay grey: setup screens use
++    // them for dividers, disabled text and switch tracks, which must stay distinguishable.
++    static final int WHITE_FROM = 0xe0;
++    static final int BLACK_UP_TO = 0x70;
++
++    private SetupInkPalette() {}
++
++    static int toInk(int argb) {
++        final int alpha = argb & 0xff000000;
++        final int level = (((argb >> 16) & 0xff) + ((argb >> 8) & 0xff) + (argb & 0xff)) / 3;
++        if (level >= WHITE_FROM) return alpha | 0x00ffffff;
++        if (level <= BLACK_UP_TO) return alpha;
++        return argb;
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/theme/ThemeOverlayController.java b/packages/SystemUI/src/com/android/systemui/theme/ThemeOverlayController.java
+index c655e648a1ef..959d67525b8e 100644
+--- a/packages/SystemUI/src/com/android/systemui/theme/ThemeOverlayController.java
++++ b/packages/SystemUI/src/com/android/systemui/theme/ThemeOverlayController.java
+@@ -152,6 +152,8 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
+     protected ColorScheme mColorScheme;
+     // If fabricated overlays were already created for the current theme.
+     private boolean mNeedsOverlayCreation;
++    // If the current overlays carry the paper-and-ink palette of the E-Ink setup wizard.
++    private boolean mSetupInkPalette;
+     // Dominant color extracted from wallpaper, NOT the color used on the overlay
+     protected int mMainWallpaperColor = Color.TRANSPARENT;
+     // UI contrast as reported by UiModeManager
+@@ -193,7 +195,7 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
+                     if (!mDeviceProvisionedController.isCurrentUserSetup()) {
+                         return;
+                     }
+-                    if (!mDeferredThemeEvaluation) {
++                    if (!mDeferredThemeEvaluation && !mSetupInkPalette) {
+                         return;
+                     }
+                     Log.i(TAG, "Applying deferred theme");
+@@ -713,6 +715,7 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
+         mDarkColorScheme = new ColorScheme(color, true /* isDark */, mThemeStyle, mContrast);
+         mLightColorScheme = new ColorScheme(color, false /* isDark */, mThemeStyle, mContrast);
+         mColorScheme = isNightMode() ? mDarkColorScheme : mLightColorScheme;
++        mSetupInkPalette = shouldUseSetupInkPalette();
+ 
+         mAccentOverlay = newFabricatedOverlay("accent");
+         assignColorsToOverlay(mAccentOverlay, DynamicColors.getAllAccentPalette(), false);
+@@ -736,17 +739,28 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
+ 
+             if (isFixed) {
+                 overlay.setResourceValue(prefix, TYPE_INT_COLOR_ARGB8,
+-                        p.second.getArgb(mLightColorScheme.getMaterialScheme()), null);
++                        overlayColor(p.second.getArgb(mLightColorScheme.getMaterialScheme())),
++                        null);
+                 return;
+             }
+ 
+             overlay.setResourceValue(prefix + "_light", TYPE_INT_COLOR_ARGB8,
+-                    p.second.getArgb(mLightColorScheme.getMaterialScheme()), null);
++                    overlayColor(p.second.getArgb(mLightColorScheme.getMaterialScheme())), null);
+             overlay.setResourceValue(prefix + "_dark", TYPE_INT_COLOR_ARGB8,
+-                    p.second.getArgb(mDarkColorScheme.getMaterialScheme()), null);
++                    overlayColor(p.second.getArgb(mDarkColorScheme.getMaterialScheme())), null);
+         });
+     }
+ 
++    private int overlayColor(int argb) {
++        return mSetupInkPalette ? SetupInkPalette.toInk(argb) : argb;
++    }
++
++    private boolean shouldUseSetupInkPalette() {
++        return mThemeStyle == ThemeStyle.MONOCHROMATIC
++                && !mDeviceProvisionedController.isCurrentUserSetup()
++                && mResources.getBoolean(com.android.internal.R.bool.config_flatWindowAppearance);
++    }
++
+     /**
+      * Checks if the color scheme in mColorScheme matches the current system palettes.
+      *
+@@ -1010,6 +1024,7 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
+         pw.println("mIsMonetEnabled=" + mIsMonetEnabled);
+         pw.println("mColorScheme=" + mColorScheme);
+         pw.println("mNeedsOverlayCreation=" + mNeedsOverlayCreation);
++        pw.println("mSetupInkPalette=" + mSetupInkPalette);
+         pw.println("mAcceptColorEvents=" + mAcceptColorEvents);
+         pw.println("mDeferredThemeEvaluation=" + mDeferredThemeEvaluation);
+         pw.println("mThemeStyle=" + mThemeStyle);
+-- 
+2.53.0
+

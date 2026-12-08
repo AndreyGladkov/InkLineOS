@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: a9 builder <builder@localhost>
+Date: Fri, 6 Nov 2026 23:07:47 +0300
+Subject: [PATCH] SystemUI: no card behind the notification shelf on flat
+ surfaces
+
+Change-Id: Ie5a07573bf9ceda8a7b5ec52796dfe17a7037148
+---
+ .../com/android/systemui/statusbar/NotificationShelf.java    | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/NotificationShelf.java b/packages/SystemUI/src/com/android/systemui/statusbar/NotificationShelf.java
+index fd20a01b7e2b..f6f04da6fe7b 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/NotificationShelf.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/NotificationShelf.java
+@@ -130,6 +130,11 @@ public class NotificationShelf extends ActivatableNotificationView {
+         mShelfIcons.setClipToPadding(false);
+ 
+         mBackgroundNormal = (NotificationShelfBackgroundView) super.mBackgroundNormal;
++        if (getResources().getBoolean(com.android.internal.R.bool.config_flatWindowAppearance)) {
++            // Flat surfaces outline every card; an outlined shelf of overflow icons reads as an
++            // empty notification, so it keeps only its icons.
++            mBackgroundNormal.setVisibility(INVISIBLE);
++        }
+ 
+         setClipToActualHeight(false);
+         setClipChildren(false);
+-- 
+2.53.0
+

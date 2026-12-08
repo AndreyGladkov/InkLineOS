@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: a9 builder <builder@localhost>
+Date: Fri, 6 Nov 2026 19:37:48 +0300
+Subject: [PATCH] E-Ink: double the Overview and All Apps outline width
+
+Change-Id: I97a805074cb0c36e44efa60582884343a01075d5
+---
+ quickstep/res/values/overview_paper.xml | 2 +-
+ res/values/config_static_all_apps.xml   | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/quickstep/res/values/overview_paper.xml b/quickstep/res/values/overview_paper.xml
+index a9bea9b..d1fe9b0 100644
+--- a/quickstep/res/values/overview_paper.xml
++++ b/quickstep/res/values/overview_paper.xml
+@@ -4,5 +4,5 @@
+     <color name="overview_paper">#FFFFFF</color>
+     <color name="overview_ink">#000000</color>
+     <color name="overview_disabled_ink">#666666</color>
+-    <dimen name="overview_outline_width">1dp</dimen>
++    <dimen name="overview_outline_width">2dp</dimen>
+ </resources>
+diff --git a/res/values/config_static_all_apps.xml b/res/values/config_static_all_apps.xml
+index 0133938..eab3305 100644
+--- a/res/values/config_static_all_apps.xml
++++ b/res/values/config_static_all_apps.xml
+@@ -4,7 +4,7 @@
+     <bool name="config_staticAllApps">false</bool>
+     <color name="all_apps_static_surface">#FFFFFFFF</color>
+     <color name="all_apps_static_outline">#FF000000</color>
+-    <dimen name="all_apps_static_outline_width">1dp</dimen>
++    <dimen name="all_apps_static_outline_width">2dp</dimen>
+     <!-- Additional travel after native touch slop, independent of screen/sheet height. -->
+     <dimen name="static_all_apps_open_distance">48dp</dimen>
+     <dimen name="static_all_apps_close_distance">32dp</dimen>
+-- 
+2.53.0
+

@@ -1,0 +1,26 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrei Gladkov <3080207+AndreyGladkov@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 21:38:44 +0300
+Subject: [PATCH 5/6] Launcher3: white Overview scrim on E-Ink
+
+Change-Id: Ia57cb9d3d59abb79222897bc34655728765bb55e
+---
+ res/color-v33/overview_scrim.xml | 4 +---
+ 1 file changed, 1 insertion(+), 3 deletions(-)
+
+diff --git a/res/color-v33/overview_scrim.xml b/res/color-v33/overview_scrim.xml
+index b9cda98..714ee10 100644
+--- a/res/color-v33/overview_scrim.xml
++++ b/res/color-v33/overview_scrim.xml
+@@ -14,7 +14,5 @@
+      limitations under the License.
+ -->
+ <selector xmlns:android="http://schemas.android.com/apk/res/android">
+-    <item
+-        android:color="@android:color/system_neutral2_500"
+-        android:lStar="80"/>
++    <item android:color="#FFFFFFFF"/>
+ </selector>
+-- 
+2.53.0
+

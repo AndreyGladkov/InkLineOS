@@ -1,0 +1,100 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: a9 builder <builder@localhost>
+Date: Fri, 6 Nov 2026 23:14:49 +0300
+Subject: [PATCH] Launcher3: outline the Google search widget pill on flat
+ surfaces
+
+Change-Id: Ia57b74e5636f96fe86d60f348e38cc7c7630d16a
+---
+ res/values/dimens.xml                         |  1 +
+ .../widget/LauncherAppWidgetHostView.java     | 42 +++++++++++++++++++
+ 2 files changed, 43 insertions(+)
+
+diff --git a/res/values/dimens.xml b/res/values/dimens.xml
+index 531a357..f5fb17c 100644
+--- a/res/values/dimens.xml
++++ b/res/values/dimens.xml
+@@ -604,6 +604,7 @@
+     <dimen name="app_title_pill_round_rect_padding">2dp</dimen>
+     <!-- Product-overridable outline; native appearance is unchanged by default. -->
+     <dimen name="folder_outline_width">0dp</dimen>
++    <dimen name="search_widget_outline_width">0dp</dimen>
+     <!-- Widget picker search box and app rows; 0 keeps the upstream tonal look. -->
+     <dimen name="widget_picker_outline_width">0dp</dimen>
+ </resources>
+diff --git a/src/com/android/launcher3/widget/LauncherAppWidgetHostView.java b/src/com/android/launcher3/widget/LauncherAppWidgetHostView.java
+index 129f806..283cbf0 100644
+--- a/src/com/android/launcher3/widget/LauncherAppWidgetHostView.java
++++ b/src/com/android/launcher3/widget/LauncherAppWidgetHostView.java
+@@ -20,7 +20,10 @@ import static android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID;
+ 
+ import android.appwidget.AppWidgetProviderInfo;
+ import android.content.Context;
++import android.content.res.Resources;
++import android.graphics.Color;
+ import android.graphics.Rect;
++import android.graphics.drawable.GradientDrawable;
+ import android.os.Handler;
+ import android.os.Parcelable;
+ import android.os.SystemClock;
+@@ -86,6 +89,8 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
+     private Runnable mAutoAdvanceRunnable;
+ 
+     private long mDeferUpdatesUntilMillis = 0;
++    private static final String SEARCH_PLATE_BACKGROUND = "googleapp_search_widget_background";
++
+     private RemoteViews mLastRemoteViews;
+     private boolean mReapplyOnResumeUpdates = false;
+ 
+@@ -155,11 +160,48 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
+         }
+ 
+         super.updateAppWidget(remoteViews);
++        outlineSearchPlate();
+ 
+         // The provider info or the views might have changed.
+         checkIfAutoAdvance();
+     }
+ 
++    /**
++     * Flat surfaces outline every container, but the Google search widget paints its own light
++     * pill inside a taller host view, so the pill itself (found by the provider's resource name)
++     * gets the outline.
++     */
++    private void outlineSearchPlate() {
++        int width = getResources().getDimensionPixelSize(R.dimen.search_widget_outline_width);
++        if (width == 0) return;
++        View plate = findViewByEntryName(this, SEARCH_PLATE_BACKGROUND);
++        if (plate == null) return;
++        GradientDrawable outline = new GradientDrawable();
++        // GradientDrawable clamps the radius to half the shorter side, which makes a pill.
++        outline.setCornerRadius(Float.MAX_VALUE);
++        outline.setStroke(width, Color.BLACK);
++        plate.setForeground(outline);
++    }
++
++    private static View findViewByEntryName(View view, String entryName) {
++        if (view.getId() != View.NO_ID) {
++            try {
++                if (entryName.equals(view.getResources().getResourceEntryName(view.getId()))) {
++                    return view;
++                }
++            } catch (Resources.NotFoundException ignored) {
++                // Generated ids have no resource name.
++            }
++        }
++        if (view instanceof ViewGroup group) {
++            for (int i = 0; i < group.getChildCount(); i++) {
++                View found = findViewByEntryName(group.getChildAt(i), entryName);
++                if (found != null) return found;
++            }
++        }
++        return null;
++    }
++
+     @Override
+     public void onViewAdded(View child) {
+         super.onViewAdded(child);
+-- 
+2.53.0
+

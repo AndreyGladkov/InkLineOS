@@ -1,0 +1,306 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrei Gladkov <3080207+AndreyGladkov@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 21:38:40 +0300
+Subject: [PATCH 10/16] SystemUI media player ink on paper
+
+Change-Id: Ia902685470efd31b5e46cf5549aca8c49f07e512
+---
+ .../ui/animation/ColorSchemeTransition.kt     | 23 +++--
+ .../ui/controller/MediaControlPanel.java      | 22 ++++-
+ .../controls/ui/drawable/SquigglyProgress.kt  |  9 +-
+ .../media/controls/ui/view/FlatMediaPlayer.kt | 92 +++++++++++++++++++
+ .../ui/drawable/SquigglyProgressTest.kt       | 13 +++
+ 5 files changed, 147 insertions(+), 12 deletions(-)
+ create mode 100644 packages/SystemUI/src/com/android/systemui/media/controls/ui/view/FlatMediaPlayer.kt
+
+diff --git a/packages/SystemUI/src/com/android/systemui/media/controls/ui/animation/ColorSchemeTransition.kt b/packages/SystemUI/src/com/android/systemui/media/controls/ui/animation/ColorSchemeTransition.kt
+index 0ed2d7421a46..d4fc0ef46924 100644
+--- a/packages/SystemUI/src/com/android/systemui/media/controls/ui/animation/ColorSchemeTransition.kt
++++ b/packages/SystemUI/src/com/android/systemui/media/controls/ui/animation/ColorSchemeTransition.kt
+@@ -26,6 +26,7 @@ import android.graphics.drawable.RippleDrawable
+ import com.android.internal.R
+ import com.android.internal.annotations.VisibleForTesting
+ import com.android.systemui.Flags.enableSuggestedDeviceUi
++import com.android.systemui.media.controls.ui.view.FlatMediaPlayer
+ import com.android.systemui.media.controls.ui.view.MediaViewHolder
+ import com.android.systemui.monet.ColorScheme
+ import com.android.systemui.surfaceeffects.loadingeffect.LoadingEffect
+@@ -126,11 +127,19 @@ internal constructor(
+             com.android.systemui.res.R.dimen.qs_media_button_stroke_width
+         )
+ 
+-    // Defaults may be briefly visible before loading a new player's colors
+-    private val backgroundDefault = context.getColor(R.color.system_on_surface_light)
+-    private val primaryDefault = context.getColor(R.color.system_primary_dark)
+-    private val onPrimaryDefault = context.getColor(R.color.system_on_primary_dark)
+-    private val outlineDefault = context.getColor(R.color.system_outline_dark)
++    private val isFlat = FlatMediaPlayer.isFlat(context)
++
++    // Defaults may be briefly visible before loading a new player's colors. Flat players keep them.
++    private val backgroundDefault =
++        if (isFlat) FlatMediaPlayer.paper(context)
++        else context.getColor(R.color.system_on_surface_light)
++    private val primaryDefault =
++        if (isFlat) FlatMediaPlayer.ink(context) else context.getColor(R.color.system_primary_dark)
++    private val onPrimaryDefault =
++        if (isFlat) FlatMediaPlayer.paper(context)
++        else context.getColor(R.color.system_on_primary_dark)
++    private val outlineDefault =
++        if (isFlat) FlatMediaPlayer.ink(context) else context.getColor(R.color.system_outline_dark)
+ 
+     private val backgroundColor: AnimatingColorTransition by lazy {
+         animatingColorTransitionFactory(backgroundDefault, ::backgroundFromScheme) { color ->
+@@ -186,6 +195,7 @@ internal constructor(
+     }
+ 
+     fun getGutsTextColor(): Int {
++        if (isFlat) return FlatMediaPlayer.ink(context)
+         return context.getColor(com.android.systemui.res.R.color.media_on_background)
+     }
+ 
+@@ -193,7 +203,8 @@ internal constructor(
+         return arrayOf(backgroundColor, primaryColor, onPrimaryColor, outlineColor)
+     }
+ 
+-    fun updateColorScheme(colorScheme: ColorScheme?): Boolean {
++    fun updateColorScheme(appColorScheme: ColorScheme?): Boolean {
++        val colorScheme = if (isFlat) null else appColorScheme
+         var anyChanged = false
+         getColorTransitions().forEach {
+             val isChanged = it.updateColorScheme(colorScheme)
+diff --git a/packages/SystemUI/src/com/android/systemui/media/controls/ui/controller/MediaControlPanel.java b/packages/SystemUI/src/com/android/systemui/media/controls/ui/controller/MediaControlPanel.java
+index 47c801d0fa2d..b499bc3ac3c8 100644
+--- a/packages/SystemUI/src/com/android/systemui/media/controls/ui/controller/MediaControlPanel.java
++++ b/packages/SystemUI/src/com/android/systemui/media/controls/ui/controller/MediaControlPanel.java
+@@ -96,6 +96,7 @@ import com.android.systemui.media.controls.ui.animation.ColorSchemeTransition;
+ import com.android.systemui.media.controls.ui.animation.MediaColorSchemesKt;
+ import com.android.systemui.media.controls.ui.animation.MetadataAnimationHandler;
+ import com.android.systemui.media.controls.ui.binder.SeekBarObserver;
++import com.android.systemui.media.controls.ui.view.FlatMediaPlayer;
+ import com.android.systemui.media.controls.ui.view.GutsViewHolder;
+ import com.android.systemui.media.controls.ui.view.MediaViewHolder;
+ import com.android.systemui.media.controls.ui.viewmodel.SeekBarViewModel;
+@@ -204,6 +205,7 @@ public class MediaControlPanel {
+     private Drawable mPrevArtwork = null;
+     private boolean mIsArtworkBound = false;
+     private int mArtworkBoundId = 0;
++    private boolean mIsFlat;
+     private int mArtworkNextBindRequestId = 0;
+     private boolean mPageArrowsVisible = false;
+ 
+@@ -421,6 +423,10 @@ public class MediaControlPanel {
+     /** Attaches the player to the player view holder. */
+     public void attachPlayer(MediaViewHolder vh) {
+         mMediaViewHolder = vh;
++        mIsFlat = FlatMediaPlayer.isFlat(mContext);
++        if (mIsFlat) {
++            FlatMediaPlayer.paint(vh);
++        }
+         TransitionLayout player = vh.getPlayer();
+ 
+         mSeekBarObserver = new SeekBarObserver(vh);
+@@ -891,7 +897,7 @@ public class MediaControlPanel {
+             ColorScheme mutableColorScheme = null;
+             Drawable artwork;
+             boolean isArtworkBound;
+-            Icon artworkIcon = data.getArtwork();
++            Icon artworkIcon = mIsFlat ? null : data.getArtwork();
+             WallpaperColors wallpaperColors = getWallpaperColor(artworkIcon);
+             boolean darkTheme = false;
+             if (wallpaperColors != null) {
+@@ -1100,13 +1106,13 @@ public class MediaControlPanel {
+         ImageButton pageLeft = mMediaViewHolder.getPageLeft();
+         pageLeft.setOnClickListener(v -> {
+             mMediaCarouselController.getMediaCarouselScrollHandler().scrollByStep(-1);
+-            mMultiRippleController.play(createTouchRippleAnimation(pageLeft));
++            playTouchRipple(pageLeft);
+         });
+ 
+         ImageButton pageRight = mMediaViewHolder.getPageRight();
+         pageRight.setOnClickListener(v -> {
+             mMediaCarouselController.getMediaCarouselScrollHandler().scrollByStep(1);
+-            mMultiRippleController.play(createTouchRippleAnimation(pageRight));
++            playTouchRipple(pageRight);
+         });
+     }
+ 
+@@ -1227,7 +1233,7 @@ public class MediaControlPanel {
+ 
+                         action.run();
+ 
+-                        mMultiRippleController.play(createTouchRippleAnimation(button));
++                        playTouchRipple(button);
+ 
+                         if (icon instanceof Animatable) {
+                             ((Animatable) icon).start();
+@@ -1243,6 +1249,12 @@ public class MediaControlPanel {
+         }
+     }
+ 
++    private void playTouchRipple(ImageButton button) {
++        if (!mIsFlat) {
++            mMultiRippleController.play(createTouchRippleAnimation(button));
++        }
++    }
++
+     private RippleAnimation createTouchRippleAnimation(ImageButton button) {
+         float maxSize = mMediaViewHolder.getMultiRippleView().getWidth() * 2;
+         return new RippleAnimation(
+@@ -1266,7 +1278,7 @@ public class MediaControlPanel {
+     }
+ 
+     private boolean shouldPlayTurbulenceNoise() {
+-        return mButtonClicked && !mWasPlaying && isPlaying();
++        return !mIsFlat && mButtonClicked && !mWasPlaying && isPlaying();
+     }
+ 
+     private TurbulenceNoiseAnimationConfig createTurbulenceNoiseConfig() {
+diff --git a/packages/SystemUI/src/com/android/systemui/media/controls/ui/drawable/SquigglyProgress.kt b/packages/SystemUI/src/com/android/systemui/media/controls/ui/drawable/SquigglyProgress.kt
+index c417fe60219a..cd1630b545b3 100644
+--- a/packages/SystemUI/src/com/android/systemui/media/controls/ui/drawable/SquigglyProgress.kt
++++ b/packages/SystemUI/src/com/android/systemui/media/controls/ui/drawable/SquigglyProgress.kt
+@@ -84,6 +84,13 @@ class SquigglyProgress : Drawable() {
+             invalidateSelf()
+         }
+ 
++    var remainingAlpha = DISABLED_ALPHA
++        set(value) {
++            field = value
++            updateColors(wavePaint.color, alpha)
++            invalidateSelf()
++        }
++
+     init {
+         wavePaint.strokeCap = Paint.Cap.ROUND
+         linePaint.strokeCap = Paint.Cap.ROUND
+@@ -254,6 +261,6 @@ class SquigglyProgress : Drawable() {
+     private fun updateColors(tintColor: Int, alpha: Int) {
+         wavePaint.color = ColorUtils.setAlphaComponent(tintColor, alpha)
+         linePaint.color =
+-            ColorUtils.setAlphaComponent(tintColor, (DISABLED_ALPHA * (alpha / 255f)).toInt())
++            ColorUtils.setAlphaComponent(tintColor, (remainingAlpha * (alpha / 255f)).toInt())
+     }
+ }
+diff --git a/packages/SystemUI/src/com/android/systemui/media/controls/ui/view/FlatMediaPlayer.kt b/packages/SystemUI/src/com/android/systemui/media/controls/ui/view/FlatMediaPlayer.kt
+new file mode 100644
+index 000000000000..f3ba11057efb
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/media/controls/ui/view/FlatMediaPlayer.kt
+@@ -0,0 +1,92 @@
++/*
++ * Copyright (C) 2026 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.media.controls.ui.view
++
++import android.content.Context
++import android.content.res.ColorStateList
++import android.graphics.drawable.GradientDrawable
++import android.util.TypedValue
++import android.view.View
++import android.view.ViewGroup
++import android.widget.ImageView
++import android.widget.TextView
++import androidx.core.view.children
++import com.android.systemui.media.controls.ui.drawable.SquigglyProgress
++import com.android.systemui.res.R
++import kotlin.math.max
++import kotlin.math.roundToInt
++
++/**
++ * The media player on flat E-Ink surfaces (`config_flatWindowAppearance`): ink on paper inside the
++ * edge notifications have, instead of light controls over the artwork or a dark tone. The artwork
++ * is left out, as text over a picture does not read on E-Ink, and so are the ripple and noise
++ * effects, which would leave the panel ghosting.
++ */
++object FlatMediaPlayer {
++    /** The grey of inactive tracks on flat surfaces (EinkSurfaces.InactiveTrack). */
++    private const val INACTIVE = 0xFFBDBDBD.toInt()
++
++    /** The width of the notification outline (notification_material_bg). */
++    private const val EDGE_DP = 1.75f
++
++    private const val OPAQUE = 255
++
++    @JvmStatic
++    fun isFlat(context: Context): Boolean =
++        context.resources.getBoolean(com.android.internal.R.bool.config_flatWindowAppearance)
++
++    @JvmStatic
++    fun ink(context: Context): Int =
++        context.getColor(com.android.internal.R.color.materialColorOnSurface)
++
++    @JvmStatic
++    fun paper(context: Context): Int =
++        context.getColor(com.android.internal.R.color.materialColorSurface)
++
++    @JvmStatic
++    fun paint(holder: MediaViewHolder) {
++        val context = holder.player.context
++        val ink = ink(context)
++        val inkStates =
++            ColorStateList(
++                arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
++                intArrayOf(INACTIVE, ink),
++            )
++        paintTree(holder.player, inkStates)
++        holder.seekBar.thumbTintList = inkStates
++        holder.seekBar.progressTintList = inkStates
++        (holder.seekBar.progressDrawable as? SquigglyProgress)?.remainingAlpha = OPAQUE
++        holder.player.foreground =
++            GradientDrawable().apply {
++                cornerRadius = context.resources.getDimension(R.dimen.notification_corner_radius)
++                setStroke(edgeWidth(context), ink)
++            }
++    }
++
++    private fun paintTree(view: View, ink: ColorStateList) {
++        when (view) {
++            is TextView -> view.setTextColor(ink)
++            is ImageView -> if (view.imageTintList != null) view.imageTintList = ink
++            is ViewGroup -> view.children.forEach { paintTree(it, ink) }
++        }
++    }
++
++    private fun edgeWidth(context: Context): Int {
++        val metrics = context.resources.displayMetrics
++        return max(1, TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, EDGE_DP, metrics).roundToInt())
++    }
++}
+diff --git a/packages/SystemUI/tests/src/com/android/systemui/media/controls/ui/drawable/SquigglyProgressTest.kt b/packages/SystemUI/tests/src/com/android/systemui/media/controls/ui/drawable/SquigglyProgressTest.kt
+index e87f17601c47..7a246a1c4cf5 100644
+--- a/packages/SystemUI/tests/src/com/android/systemui/media/controls/ui/drawable/SquigglyProgressTest.kt
++++ b/packages/SystemUI/tests/src/com/android/systemui/media/controls/ui/drawable/SquigglyProgressTest.kt
+@@ -125,4 +125,17 @@ class SquigglyProgressTest : SysuiTestCase() {
+         assertThat(wavePaint.color).isEqualTo(tint)
+         assertThat(linePaint.color).isEqualTo(ColorUtils.setAlphaComponent(tint, DISABLED_ALPHA))
+     }
++
++    @Test
++    fun testRemainingAlphaKeptAcrossTints() {
++        squigglyProgress.remainingAlpha = 255
++        squigglyProgress.setTint(tint)
++        squigglyProgress.draw(canvas)
++
++        verify(canvas, times(2)).drawPath(any(), paintCaptor.capture())
++        val (wavePaint, linePaint) = paintCaptor.getAllValues()
++
++        assertThat(wavePaint.color).isEqualTo(tint)
++        assertThat(linePaint.color).isEqualTo(tint)
++    }
+ }
+-- 
+2.53.0
+

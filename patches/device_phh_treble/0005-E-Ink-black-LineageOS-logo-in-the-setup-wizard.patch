@@ -1,0 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrei Gladkov <3080207+AndreyGladkov@users.noreply.github.com>
+Date: Fri, 27 Nov 2026 22:11:04 +0300
+Subject: [PATCH] E-Ink: black LineageOS logo in the setup wizard
+
+---
+ .../overlay/packages/apps/SetupWizard/res/values/colors.xml  | 5 +++++
+ 1 file changed, 5 insertions(+)
+ create mode 100644 bigme-eink/overlay/packages/apps/SetupWizard/res/values/colors.xml
+
+diff --git a/bigme-eink/overlay/packages/apps/SetupWizard/res/values/colors.xml b/bigme-eink/overlay/packages/apps/SetupWizard/res/values/colors.xml
+new file mode 100644
+index 0000000..ef4780c
+--- /dev/null
++++ b/bigme-eink/overlay/packages/apps/SetupWizard/res/values/colors.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <!-- The brand logo on the last setup screen is the wizard's only fixed colour. -->
++    <color name="lineage_accent">#000000</color>
++</resources>
+-- 
+2.53.0
+

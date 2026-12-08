@@ -1,0 +1,50 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrei Gladkov <3080207+AndreyGladkov@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 21:38:45 +0300
+Subject: [PATCH] TrebleApp: read audio defaults from the image properties
+
+---
+ app/src/main/java/me/phh/treble/app/Misc.kt     | 1 +
+ app/src/main/java/me/phh/treble/app/Qualcomm.kt | 7 +++++++
+ 2 files changed, 8 insertions(+)
+
+diff --git a/app/src/main/java/me/phh/treble/app/Misc.kt b/app/src/main/java/me/phh/treble/app/Misc.kt
+index bfdbd13..7b58f00 100644
+--- a/app/src/main/java/me/phh/treble/app/Misc.kt
++++ b/app/src/main/java/me/phh/treble/app/Misc.kt
+@@ -442,6 +442,7 @@ object Misc: EntryStartup {
+         if (! sp.contains(MiscSettings.headsetFix))
+             sp.edit().putBoolean(MiscSettings.headsetFix, HuaweiSettings.enabled()).commit()
+         sp.edit().putBoolean(MiscSettings.sysbta, SystemProperties.getBoolean("persist.bluetooth.system_audio_hal.enabled", false)).apply()
++        sp.edit().putBoolean(MiscSettings.headsetDevinput, SystemProperties.getBoolean("persist.sys.overlay.devinputjack", false)).apply()
+         spListener.onSharedPreferenceChanged(sp, MiscSettings.headsetFix)
+         spListener.onSharedPreferenceChanged(sp, MiscSettings.bluetooth)
+         spListener.onSharedPreferenceChanged(sp, MiscSettings.displayFps)
+diff --git a/app/src/main/java/me/phh/treble/app/Qualcomm.kt b/app/src/main/java/me/phh/treble/app/Qualcomm.kt
+index 7e09cff..4781349 100644
+--- a/app/src/main/java/me/phh/treble/app/Qualcomm.kt
++++ b/app/src/main/java/me/phh/treble/app/Qualcomm.kt
+@@ -2,6 +2,7 @@ package me.phh.treble.app
+ 
+ import android.content.Context
+ import android.content.SharedPreferences
++import android.os.SystemProperties
+ import android.preference.PreferenceManager
+ import android.util.Log
+ import java.io.File
+@@ -37,6 +38,12 @@ object Qualcomm: EntryStartup {
+         if(!QualcommSettings.enabled()) return
+         Log.d("PHH", "Starting Qualcomm service")
+         val sp = PreferenceManager.getDefaultSharedPreferences(ctxt)
++        // The image sets these properties in build.prop. Without this the settings screen persists its
++        // false defaults on first open and the listener writes them over the image defaults.
++        sp.edit()
++            .putBoolean(QualcommSettings.alternateAudiopolicy, SystemProperties.get("persist.sys.phh.caf.audio_policy") == "1")
++            .putBoolean(QualcommSettings.disableStereoVoip, SystemProperties.getBoolean("persist.sys.phh.disable_stereo_voip", false))
++            .commit()
+         sp.registerOnSharedPreferenceChangeListener(spListener)
+     }
+ }
+-- 
+2.53.0
+

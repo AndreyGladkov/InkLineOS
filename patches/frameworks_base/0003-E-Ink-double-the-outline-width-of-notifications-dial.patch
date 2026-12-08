@@ -1,0 +1,475 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: a9 builder <builder@localhost>
+Date: Fri, 6 Nov 2026 19:37:48 +0300
+Subject: [PATCH] E-Ink: double the outline width of notifications, dialogs and
+ Settings
+
+Change-Id: I67d86a6fdc40b7a4a6959609a2bdecc5ffeaff1d
+---
+ core/res/res/drawable/floating_popup_background.xml           | 2 +-
+ core/res/res/drawable/toast_frame.xml                         | 2 +-
+ .../drawable-v36/settingslib_expressive_card_background.xml   | 2 +-
+ .../res/drawable/settingslib_card_preference_background.xml   | 2 +-
+ .../res/drawable-v31/settingslib_switch_bar_bg_off.xml        | 2 +-
+ .../res/drawable-v31/settingslib_switch_bar_bg_on.xml         | 2 +-
+ .../res/drawable-v36/settingslib_expressive_switch_bar_bg.xml | 2 +-
+ .../res/drawable-v36/settingslib_round_background.xml         | 2 +-
+ .../res/drawable-v36/settingslib_round_background_bottom.xml  | 2 +-
+ .../settingslib_round_background_bottom_highlighted.xml       | 2 +-
+ .../settingslib_round_background_bottom_selected.xml          | 2 +-
+ .../res/drawable-v36/settingslib_round_background_center.xml  | 2 +-
+ .../settingslib_round_background_center_highlighted.xml       | 2 +-
+ .../settingslib_round_background_center_selected.xml          | 2 +-
+ .../drawable-v36/settingslib_round_background_highlighted.xml | 2 +-
+ .../drawable-v36/settingslib_round_background_selected.xml    | 2 +-
+ .../res/drawable-v36/settingslib_round_background_top.xml     | 2 +-
+ .../settingslib_round_background_top_highlighted.xml          | 2 +-
+ .../settingslib_round_background_top_selected.xml             | 2 +-
+ .../SettingsTheme/res/values-v31/styles_expressive.xml        | 4 ++--
+ .../android/settingslib/spa/framework/theme/MaterialColors.kt | 4 ++--
+ .../com/android/settingslib/spa/widget/card/SettingsCard.kt   | 2 +-
+ .../SystemUI/res/drawable/global_actions_lite_background.xml  | 2 +-
+ packages/SystemUI/res/drawable/global_actions_lite_button.xml | 2 +-
+ .../SystemUI/res/drawable/notif_footer_btn_background.xml     | 2 +-
+ packages/SystemUI/res/drawable/notification_guts_bg.xml       | 2 +-
+ packages/SystemUI/res/drawable/notification_material_bg.xml   | 2 +-
+ packages/SystemUI/res/drawable/overlay_border.xml             | 2 +-
+ .../res/drawable/shelf_action_chip_container_background.xml   | 2 +-
+ packages/SystemUI/res/drawable/volume_dialog_background.xml   | 2 +-
+ .../SystemUI/res/drawable/volume_dialog_background_joined.xml | 2 +-
+ .../res/drawable/volume_dialog_floating_slider_background.xml | 2 +-
+ .../SystemUI/res/drawable/volume_dialog_ringer_background.xml | 2 +-
+ 33 files changed, 35 insertions(+), 35 deletions(-)
+
+diff --git a/core/res/res/drawable/floating_popup_background.xml b/core/res/res/drawable/floating_popup_background.xml
+index 782addfcec9d..a3f7ddf5f037 100644
+--- a/core/res/res/drawable/floating_popup_background.xml
++++ b/core/res/res/drawable/floating_popup_background.xml
+@@ -20,6 +20,6 @@
+     android:shape="rectangle">
+     <solid android:color="@androidprv:color/materialColorSurfaceContainerHighest"/>
+     <corners android:radius="?android:attr/dialogCornerRadius" />
+-    <stroke android:width="1dp" android:color="?android:attr/colorForeground" />
++    <stroke android:width="2dp" android:color="?android:attr/colorForeground" />
+ </shape>
+ 
+diff --git a/core/res/res/drawable/toast_frame.xml b/core/res/res/drawable/toast_frame.xml
+index 02b7fd72926c..abb2e1e2e87a 100644
+--- a/core/res/res/drawable/toast_frame.xml
++++ b/core/res/res/drawable/toast_frame.xml
+@@ -20,6 +20,6 @@
+     <solid android:color="?android:attr/colorBackgroundFloating" />
+     <corners android:radius="28dp" />
+     <!-- Flat E-Ink windows: toasts are neither DecorViews nor popups, so they carry their edge. -->
+-    <stroke android:width="1dp" android:color="?android:attr/colorForeground" />
++    <stroke android:width="2dp" android:color="?android:attr/colorForeground" />
+ </shape>
+ 
+diff --git a/packages/SettingsLib/BannerMessagePreference/res/drawable-v36/settingslib_expressive_card_background.xml b/packages/SettingsLib/BannerMessagePreference/res/drawable-v36/settingslib_expressive_card_background.xml
+index 27661104c25c..4f94e89a04c7 100644
+--- a/packages/SettingsLib/BannerMessagePreference/res/drawable-v36/settingslib_expressive_card_background.xml
++++ b/packages/SettingsLib/BannerMessagePreference/res/drawable-v36/settingslib_expressive_card_background.xml
+@@ -18,5 +18,5 @@
+ <shape xmlns:android="http://schemas.android.com/apk/res/android">
+     <solid android:color="@color/settingslib_materialColorSurfaceBright" />
+     <corners android:radius="28dp"/>
+-    <stroke android:width="1dp" android:color="@color/settingslib_materialColorOutline" />
++    <stroke android:width="2dp" android:color="@color/settingslib_materialColorOutline" />
+ </shape>
+\ No newline at end of file
+diff --git a/packages/SettingsLib/CardPreference/res/drawable/settingslib_card_preference_background.xml b/packages/SettingsLib/CardPreference/res/drawable/settingslib_card_preference_background.xml
+index 149d93352313..552d988d2022 100644
+--- a/packages/SettingsLib/CardPreference/res/drawable/settingslib_card_preference_background.xml
++++ b/packages/SettingsLib/CardPreference/res/drawable/settingslib_card_preference_background.xml
+@@ -23,7 +23,7 @@
+                 android:color="@color/settingslib_materialColorSecondaryContainer" />
+             <corners
+                 android:radius="@dimen/settingslib_expressive_radius_extralarge3" />
+-            <stroke android:width="1dp" android:color="@color/settingslib_materialColorOutline" />
++            <stroke android:width="2dp" android:color="@color/settingslib_materialColorOutline" />
+         </shape>
+     </item>
+ </ripple>
+\ No newline at end of file
+diff --git a/packages/SettingsLib/MainSwitchPreference/res/drawable-v31/settingslib_switch_bar_bg_off.xml b/packages/SettingsLib/MainSwitchPreference/res/drawable-v31/settingslib_switch_bar_bg_off.xml
+index d32660f89c50..7dba5df01c1c 100644
+--- a/packages/SettingsLib/MainSwitchPreference/res/drawable-v31/settingslib_switch_bar_bg_off.xml
++++ b/packages/SettingsLib/MainSwitchPreference/res/drawable-v31/settingslib_switch_bar_bg_off.xml
+@@ -20,7 +20,7 @@
+     <item>
+         <shape android:shape="rectangle">
+             <solid android:color="@color/settingslib_state_off_color"/>
+-            <stroke android:width="1dp" android:color="@color/settingslib_materialColorOutline" />
++            <stroke android:width="2dp" android:color="@color/settingslib_materialColorOutline" />
+             <corners android:radius="@dimen/settingslib_switch_bar_radius"/>
+         </shape>
+     </item>
+diff --git a/packages/SettingsLib/MainSwitchPreference/res/drawable-v31/settingslib_switch_bar_bg_on.xml b/packages/SettingsLib/MainSwitchPreference/res/drawable-v31/settingslib_switch_bar_bg_on.xml
+index 1c42e4569cef..84bb4796f0b9 100644
+--- a/packages/SettingsLib/MainSwitchPreference/res/drawable-v31/settingslib_switch_bar_bg_on.xml
++++ b/packages/SettingsLib/MainSwitchPreference/res/drawable-v31/settingslib_switch_bar_bg_on.xml
+@@ -20,7 +20,7 @@
+     <item>
+         <shape android:shape="rectangle">
+             <solid android:color="@color/settingslib_state_on_color"/>
+-            <stroke android:width="1dp" android:color="@color/settingslib_materialColorOutline" />
++            <stroke android:width="2dp" android:color="@color/settingslib_materialColorOutline" />
+             <corners android:radius="@dimen/settingslib_switch_bar_radius"/>
+         </shape>
+     </item>
+diff --git a/packages/SettingsLib/MainSwitchPreference/res/drawable-v36/settingslib_expressive_switch_bar_bg.xml b/packages/SettingsLib/MainSwitchPreference/res/drawable-v36/settingslib_expressive_switch_bar_bg.xml
+index 64fb229b7bdb..9edc475590fd 100644
+--- a/packages/SettingsLib/MainSwitchPreference/res/drawable-v36/settingslib_expressive_switch_bar_bg.xml
++++ b/packages/SettingsLib/MainSwitchPreference/res/drawable-v36/settingslib_expressive_switch_bar_bg.xml
+@@ -20,7 +20,7 @@
+     <item>
+         <shape android:shape="rectangle">
+             <solid android:color="@color/settingslib_expressive_color_main_switch_bar_bg"/>
+-            <stroke android:width="1dp" android:color="@color/settingslib_materialColorOutline" />
++            <stroke android:width="2dp" android:color="@color/settingslib_materialColorOutline" />
+             <corners android:radius="@dimen/settingslib_expressive_radius_extralarge3"/>
+         </shape>
+     </item>
+diff --git a/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background.xml b/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background.xml
+index ed9d4cbfdd8b..6c5c5ae8ee18 100644
+--- a/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background.xml
++++ b/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background.xml
+@@ -23,7 +23,7 @@
+         android:start="?android:attr/listPreferredItemPaddingStart"
+         android:end="?android:attr/listPreferredItemPaddingEnd">
+         <shape android:shape="rectangle">
+-            <stroke android:width="1dp" android:color="?android:attr/textColorPrimary" />
++            <stroke android:width="2dp" android:color="?android:attr/textColorPrimary" />
+             <solid
+                 android:color="@color/settingslib_materialColorSurfaceBright" />
+             <corners
+diff --git a/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_bottom.xml b/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_bottom.xml
+index a0c1d466b787..b185522b3f05 100644
+--- a/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_bottom.xml
++++ b/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_bottom.xml
+@@ -23,7 +23,7 @@
+         android:start="?android:attr/listPreferredItemPaddingStart"
+         android:end="?android:attr/listPreferredItemPaddingEnd">
+         <shape android:shape="rectangle">
+-            <stroke android:width="1dp" android:color="?android:attr/textColorPrimary" />
++            <stroke android:width="2dp" android:color="?android:attr/textColorPrimary" />
+             <solid
+                 android:color="@color/settingslib_materialColorSurfaceBright" />
+             <corners
+diff --git a/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_bottom_highlighted.xml b/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_bottom_highlighted.xml
+index e38966a3b1d7..e14fb0ed599b 100644
+--- a/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_bottom_highlighted.xml
++++ b/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_bottom_highlighted.xml
+@@ -21,7 +21,7 @@
+         android:start="?android:attr/listPreferredItemPaddingStart">
+         <!-- E-Ink: highlight by a double-width edge, not a translucent tone. -->
+         <shape android:shape="rectangle">
+-            <stroke android:width="2dp" android:color="@color/settingslib_materialColorOutline" />
++            <stroke android:width="3dp" android:color="@color/settingslib_materialColorOutline" />
+             <corners
+                 android:bottomLeftRadius="@dimen/settingslib_preference_corner_radius"
+                 android:bottomRightRadius="@dimen/settingslib_preference_corner_radius"
+diff --git a/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_bottom_selected.xml b/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_bottom_selected.xml
+index 977fb406dfe8..da7fa09bf021 100644
+--- a/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_bottom_selected.xml
++++ b/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_bottom_selected.xml
+@@ -21,7 +21,7 @@
+         android:start="?android:attr/listPreferredItemPaddingStart"
+         android:end="?android:attr/listPreferredItemPaddingEnd">
+         <shape android:shape="rectangle">
+-            <stroke android:width="1dp" android:color="?android:attr/textColorPrimary" />
++            <stroke android:width="2dp" android:color="?android:attr/textColorPrimary" />
+             <solid
+                 android:color="@color/settingslib_materialColorSurfaceContainer" />
+             <corners
+diff --git a/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_center.xml b/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_center.xml
+index 9f4ff4d5cc18..41c2dbcd5fc0 100644
+--- a/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_center.xml
++++ b/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_center.xml
+@@ -23,7 +23,7 @@
+         android:start="?android:attr/listPreferredItemPaddingStart"
+         android:end="?android:attr/listPreferredItemPaddingEnd">
+         <shape android:shape="rectangle">
+-            <stroke android:width="1dp" android:color="?android:attr/textColorPrimary" />
++            <stroke android:width="2dp" android:color="?android:attr/textColorPrimary" />
+             <solid
+                 android:color="@color/settingslib_materialColorSurfaceBright" />
+             <corners
+diff --git a/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_center_highlighted.xml b/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_center_highlighted.xml
+index bf7251a7b43f..ed4bff4e2702 100644
+--- a/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_center_highlighted.xml
++++ b/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_center_highlighted.xml
+@@ -21,7 +21,7 @@
+         android:start="?android:attr/listPreferredItemPaddingStart">
+         <!-- E-Ink: highlight by a double-width edge, not a translucent tone. -->
+         <shape android:shape="rectangle">
+-            <stroke android:width="2dp" android:color="@color/settingslib_materialColorOutline" />
++            <stroke android:width="3dp" android:color="@color/settingslib_materialColorOutline" />
+             <corners android:radius="4dp" />
+             <solid android:color="@color/settingslib_materialColorSurfaceBright" />
+         </shape>
+diff --git a/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_center_selected.xml b/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_center_selected.xml
+index 977fb406dfe8..da7fa09bf021 100644
+--- a/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_center_selected.xml
++++ b/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_center_selected.xml
+@@ -21,7 +21,7 @@
+         android:start="?android:attr/listPreferredItemPaddingStart"
+         android:end="?android:attr/listPreferredItemPaddingEnd">
+         <shape android:shape="rectangle">
+-            <stroke android:width="1dp" android:color="?android:attr/textColorPrimary" />
++            <stroke android:width="2dp" android:color="?android:attr/textColorPrimary" />
+             <solid
+                 android:color="@color/settingslib_materialColorSurfaceContainer" />
+             <corners
+diff --git a/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_highlighted.xml b/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_highlighted.xml
+index d6b6bf376637..8b44c610f070 100644
+--- a/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_highlighted.xml
++++ b/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_highlighted.xml
+@@ -21,7 +21,7 @@
+         android:start="?android:attr/listPreferredItemPaddingStart">
+         <!-- E-Ink: highlight by a double-width edge, not a translucent tone. -->
+         <shape android:shape="rectangle">
+-            <stroke android:width="2dp" android:color="@color/settingslib_materialColorOutline" />
++            <stroke android:width="3dp" android:color="@color/settingslib_materialColorOutline" />
+             <corners android:radius="@dimen/settingslib_preference_corner_radius" />
+             <solid android:color="@color/settingslib_materialColorSurfaceBright" />
+         </shape>
+diff --git a/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_selected.xml b/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_selected.xml
+index 977fb406dfe8..da7fa09bf021 100644
+--- a/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_selected.xml
++++ b/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_selected.xml
+@@ -21,7 +21,7 @@
+         android:start="?android:attr/listPreferredItemPaddingStart"
+         android:end="?android:attr/listPreferredItemPaddingEnd">
+         <shape android:shape="rectangle">
+-            <stroke android:width="1dp" android:color="?android:attr/textColorPrimary" />
++            <stroke android:width="2dp" android:color="?android:attr/textColorPrimary" />
+             <solid
+                 android:color="@color/settingslib_materialColorSurfaceContainer" />
+             <corners
+diff --git a/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_top.xml b/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_top.xml
+index f03c9a6e07e8..81bfd13450ec 100644
+--- a/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_top.xml
++++ b/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_top.xml
+@@ -23,7 +23,7 @@
+         android:start="?android:attr/listPreferredItemPaddingStart"
+         android:end="?android:attr/listPreferredItemPaddingEnd">
+         <shape android:shape="rectangle">
+-            <stroke android:width="1dp" android:color="?android:attr/textColorPrimary" />
++            <stroke android:width="2dp" android:color="?android:attr/textColorPrimary" />
+             <solid
+                 android:color="@color/settingslib_materialColorSurfaceBright" />
+             <corners
+diff --git a/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_top_highlighted.xml b/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_top_highlighted.xml
+index b17c2d0f5d76..b8efbafda278 100644
+--- a/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_top_highlighted.xml
++++ b/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_top_highlighted.xml
+@@ -22,7 +22,7 @@
+         android:start="?android:attr/listPreferredItemPaddingStart">
+         <!-- E-Ink: highlight by a double-width edge, not a translucent tone. -->
+         <shape android:shape="rectangle">
+-            <stroke android:width="2dp" android:color="@color/settingslib_materialColorOutline" />
++            <stroke android:width="3dp" android:color="@color/settingslib_materialColorOutline" />
+             <corners
+                 android:bottomLeftRadius="4dp"
+                 android:bottomRightRadius="4dp"
+diff --git a/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_top_selected.xml b/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_top_selected.xml
+index 977fb406dfe8..da7fa09bf021 100644
+--- a/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_top_selected.xml
++++ b/packages/SettingsLib/SettingsTheme/res/drawable-v36/settingslib_round_background_top_selected.xml
+@@ -21,7 +21,7 @@
+         android:start="?android:attr/listPreferredItemPaddingStart"
+         android:end="?android:attr/listPreferredItemPaddingEnd">
+         <shape android:shape="rectangle">
+-            <stroke android:width="1dp" android:color="?android:attr/textColorPrimary" />
++            <stroke android:width="2dp" android:color="?android:attr/textColorPrimary" />
+             <solid
+                 android:color="@color/settingslib_materialColorSurfaceContainer" />
+             <corners
+diff --git a/packages/SettingsLib/SettingsTheme/res/values-v31/styles_expressive.xml b/packages/SettingsLib/SettingsTheme/res/values-v31/styles_expressive.xml
+index 1e309c553898..9ee2009e8276 100644
+--- a/packages/SettingsLib/SettingsTheme/res/values-v31/styles_expressive.xml
++++ b/packages/SettingsLib/SettingsTheme/res/values-v31/styles_expressive.xml
+@@ -56,7 +56,7 @@
+     <style name="SettingsLibButtonStyle.Expressive.Tonal"
+         parent="@style/Widget.Material3Expressive.Button.TonalButton">
+         <!-- E-Ink: the tonal container is white; keep its edge. -->
+-        <item name="strokeWidth">1dp</item>
++        <item name="strokeWidth">2dp</item>
+         <item name="strokeColor">@color/settingslib_materialColorOutline</item>
+         <item name="android:theme">@style/Theme.Material3.DynamicColors.DayNight</item>
+         <item name="android:layout_width">wrap_content</item>
+@@ -78,7 +78,7 @@
+     <style name="SettingsLibButtonStyle.Expressive.Icon.Tonal"
+         parent="@style/Widget.Material3Expressive.Button.IconButton.Tonal">
+         <!-- E-Ink: the tonal container is white; keep its edge. -->
+-        <item name="strokeWidth">1dp</item>
++        <item name="strokeWidth">2dp</item>
+         <item name="strokeColor">@color/settingslib_materialColorOutline</item>
+         <item name="android:theme">@style/Theme.Material3.DynamicColors.DayNight</item>
+         <item name="android:layout_width">wrap_content</item>
+diff --git a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/framework/theme/MaterialColors.kt b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/framework/theme/MaterialColors.kt
+index fc8b21f243ce..13123f3c55d8 100644
+--- a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/framework/theme/MaterialColors.kt
++++ b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/framework/theme/MaterialColors.kt
+@@ -65,10 +65,10 @@ val ColorScheme.surfaceTone: Color
+ val ColorScheme.settingsBackground: Color
+     get() = if (isEink) surface else surfaceContainer
+ 
+-/** Whole-pixel E-Ink edge width, about 1dp (2px at 300dpi). */
++/** Whole-pixel E-Ink edge width, about 2dp (4px at 360dpi). */
+ @Composable
+ @ReadOnlyComposable
+-fun einkEdgeWidth(): Dp = with(LocalDensity.current) { max(1, density.roundToInt()).toDp() }
++fun einkEdgeWidth(): Dp = with(LocalDensity.current) { (2 * max(1, density.roundToInt())).toDp() }
+ 
+ /**
+  * The edge of an in-window surface on the E-Ink scheme, null otherwise. Compose dialogs and
+diff --git a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/card/SettingsCard.kt b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/card/SettingsCard.kt
+index 2f8cb82171c1..0127042d4ee6 100644
+--- a/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/card/SettingsCard.kt
++++ b/packages/SettingsLib/Spa/spa/src/com/android/settingslib/spa/widget/card/SettingsCard.kt
+@@ -65,7 +65,7 @@ fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
+     Card(
+         shape = CornerExtraLarge1,
+         border = if (MaterialTheme.colorScheme.isEink) {
+-            BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface)
++            BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface)
+         } else null,
+         colors = CardDefaults.cardColors(
+             containerColor = if (MaterialTheme.colorScheme.isEink) {
+diff --git a/packages/SystemUI/res/drawable/global_actions_lite_background.xml b/packages/SystemUI/res/drawable/global_actions_lite_background.xml
+index 4cfb41aecb42..41c8ae0d760d 100644
+--- a/packages/SystemUI/res/drawable/global_actions_lite_background.xml
++++ b/packages/SystemUI/res/drawable/global_actions_lite_background.xml
+@@ -20,5 +20,5 @@
+     xmlns:androidprv="http://schemas.android.com/apk/prv/res/android">
+   <solid android:color="@androidprv:color/materialColorSurfaceContainerLow"/>
+   <corners android:radius="@dimen/global_actions_corner_radius" />
+-    <stroke android:width="1dp" android:color="@androidprv:color/materialColorOnSurface" />
++    <stroke android:width="2dp" android:color="@androidprv:color/materialColorOnSurface" />
+ </shape>
+diff --git a/packages/SystemUI/res/drawable/global_actions_lite_button.xml b/packages/SystemUI/res/drawable/global_actions_lite_button.xml
+index d2229da697ff..50d1ee581097 100644
+--- a/packages/SystemUI/res/drawable/global_actions_lite_button.xml
++++ b/packages/SystemUI/res/drawable/global_actions_lite_button.xml
+@@ -20,5 +20,5 @@
+     xmlns:androidprv="http://schemas.android.com/apk/prv/res/android"
+     android:shape="oval">
+   <solid android:color="@androidprv:color/materialColorSurfaceContainerHighest"/>
+-  <stroke android:width="1dp" android:color="@androidprv:color/materialColorOnSurface" />
++  <stroke android:width="2dp" android:color="@androidprv:color/materialColorOnSurface" />
+ </shape>
+diff --git a/packages/SystemUI/res/drawable/notif_footer_btn_background.xml b/packages/SystemUI/res/drawable/notif_footer_btn_background.xml
+index 5a0edc25803c..29c15150f31c 100644
+--- a/packages/SystemUI/res/drawable/notif_footer_btn_background.xml
++++ b/packages/SystemUI/res/drawable/notif_footer_btn_background.xml
+@@ -30,7 +30,7 @@
+                                         the resource workaround is resolved and
+                                         notification_shade_blur is enabled. -->
+                 <solid android:color="@androidprv:color/materialColorSurfaceContainerHigh" />
+-                <stroke android:width="1dp" android:color="@androidprv:color/materialColorOnSurface" />
++                <stroke android:width="2dp" android:color="@androidprv:color/materialColorOnSurface" />
+             </shape>
+         </inset>
+     </item>
+diff --git a/packages/SystemUI/res/drawable/notification_guts_bg.xml b/packages/SystemUI/res/drawable/notification_guts_bg.xml
+index 9020943362d8..e581e71a15af 100644
+--- a/packages/SystemUI/res/drawable/notification_guts_bg.xml
++++ b/packages/SystemUI/res/drawable/notification_guts_bg.xml
+@@ -20,5 +20,5 @@
+     <solid android:color="@androidprv:color/materialColorSurfaceContainerHigh" />
+     <!-- E-Ink: the guts cover the row outline, so they carry it, with the row's corner radius. -->
+     <corners android:radius="@dimen/notification_corner_radius" />
+-    <stroke android:width="1dp" android:color="@androidprv:color/materialColorOnSurface" />
++    <stroke android:width="2dp" android:color="@androidprv:color/materialColorOnSurface" />
+ </shape>
+diff --git a/packages/SystemUI/res/drawable/notification_material_bg.xml b/packages/SystemUI/res/drawable/notification_material_bg.xml
+index 0125426352e3..670fa37cb888 100644
+--- a/packages/SystemUI/res/drawable/notification_material_bg.xml
++++ b/packages/SystemUI/res/drawable/notification_material_bg.xml
+@@ -37,7 +37,7 @@
+     <item>
+         <shape>
+             <solid android:color="@android:color/transparent" />
+-            <stroke android:width="1dp" android:color="@androidprv:color/materialColorOnSurface" />
++            <stroke android:width="2dp" android:color="@androidprv:color/materialColorOnSurface" />
+         </shape>
+     </item>
+ </layer-list>
+\ No newline at end of file
+diff --git a/packages/SystemUI/res/drawable/overlay_border.xml b/packages/SystemUI/res/drawable/overlay_border.xml
+index 70e9836640f8..4c547624592a 100644
+--- a/packages/SystemUI/res/drawable/overlay_border.xml
++++ b/packages/SystemUI/res/drawable/overlay_border.xml
+@@ -20,5 +20,5 @@
+     android:shape="rectangle">
+     <solid android:color="@androidprv:color/materialColorSurfaceBright"/>
+     <corners android:radius="16dp"/>
+-    <stroke android:width="1dp" android:color="@androidprv:color/materialColorOnSurface" />
++    <stroke android:width="2dp" android:color="@androidprv:color/materialColorOnSurface" />
+ </shape>
+diff --git a/packages/SystemUI/res/drawable/shelf_action_chip_container_background.xml b/packages/SystemUI/res/drawable/shelf_action_chip_container_background.xml
+index 2b67df9fb8af..62f3afc3fd42 100644
+--- a/packages/SystemUI/res/drawable/shelf_action_chip_container_background.xml
++++ b/packages/SystemUI/res/drawable/shelf_action_chip_container_background.xml
+@@ -23,6 +23,6 @@
+         android:shape="rectangle">
+         <solid android:color="@androidprv:color/materialColorSurfaceBright"/>
+         <corners android:radius="10000dp"/>  <!-- fully-rounded radius -->
+-        <stroke android:width="1dp" android:color="@androidprv:color/materialColorOnSurface" />
++        <stroke android:width="2dp" android:color="@androidprv:color/materialColorOnSurface" />
+     </shape>
+ </inset>
+\ No newline at end of file
+diff --git a/packages/SystemUI/res/drawable/volume_dialog_background.xml b/packages/SystemUI/res/drawable/volume_dialog_background.xml
+index dd8021e0962d..129eeb635689 100644
+--- a/packages/SystemUI/res/drawable/volume_dialog_background.xml
++++ b/packages/SystemUI/res/drawable/volume_dialog_background.xml
+@@ -19,5 +19,5 @@
+     android:shape="rectangle">
+     <corners android:radius="@dimen/volume_dialog_background_corner_radius"/>
+     <solid android:color="@androidprv:color/materialColorSurface" />
+-    <stroke android:width="1dp" android:color="@androidprv:color/materialColorOnSurface" />
++    <stroke android:width="2dp" android:color="@androidprv:color/materialColorOnSurface" />
+ </shape>
+diff --git a/packages/SystemUI/res/drawable/volume_dialog_background_joined.xml b/packages/SystemUI/res/drawable/volume_dialog_background_joined.xml
+index b632f31084b8..fa7b3b8949a7 100644
+--- a/packages/SystemUI/res/drawable/volume_dialog_background_joined.xml
++++ b/packages/SystemUI/res/drawable/volume_dialog_background_joined.xml
+@@ -25,7 +25,7 @@
+                 android:bottomLeftRadius="@dimen/volume_dialog_background_corner_radius"
+                 android:bottomRightRadius="@dimen/volume_dialog_background_corner_radius" />
+             <solid android:color="@androidprv:color/materialColorSurface" />
+-            <stroke android:width="1dp"
++            <stroke android:width="2dp"
+                 android:color="@androidprv:color/materialColorOnSurface" />
+         </shape>
+     </inset>
+diff --git a/packages/SystemUI/res/drawable/volume_dialog_floating_slider_background.xml b/packages/SystemUI/res/drawable/volume_dialog_floating_slider_background.xml
+index 82ddac156fba..6796aa6e7ce7 100644
+--- a/packages/SystemUI/res/drawable/volume_dialog_floating_slider_background.xml
++++ b/packages/SystemUI/res/drawable/volume_dialog_floating_slider_background.xml
+@@ -18,5 +18,5 @@
+     android:shape="rectangle">
+     <corners android:radius="20dp" />
+     <solid android:color="@androidprv:color/materialColorSurface" />
+-    <stroke android:width="1dp" android:color="@androidprv:color/materialColorOnSurface" />
++    <stroke android:width="2dp" android:color="@androidprv:color/materialColorOnSurface" />
+ </shape>
+diff --git a/packages/SystemUI/res/drawable/volume_dialog_ringer_background.xml b/packages/SystemUI/res/drawable/volume_dialog_ringer_background.xml
+index 447f2ba6e690..65477a138ace 100644
+--- a/packages/SystemUI/res/drawable/volume_dialog_ringer_background.xml
++++ b/packages/SystemUI/res/drawable/volume_dialog_ringer_background.xml
+@@ -25,7 +25,7 @@
+                 android:topLeftRadius="@dimen/volume_dialog_background_corner_radius"
+                 android:topRightRadius="@dimen/volume_dialog_background_corner_radius" />
+             <solid android:color="@androidprv:color/materialColorSurface" />
+-            <stroke android:width="1dp"
++            <stroke android:width="2dp"
+                 android:color="@androidprv:color/materialColorOnSurface" />
+         </shape>
+     </inset>
+-- 
+2.53.0
+

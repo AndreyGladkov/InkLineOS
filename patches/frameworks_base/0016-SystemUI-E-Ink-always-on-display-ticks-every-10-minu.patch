@@ -1,0 +1,370 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrei Gladkov <3080207+AndreyGladkov@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 21:38:41 +0300
+Subject: [PATCH 16/16] SystemUI: E-Ink always-on display ticks every 10
+ minutes and sleeps at night
+
+Change-Id: I79abb464b34d24437c723d87894f5fca5dbbf566
+---
+ .../systemui/doze/EinkAodScheduleTest.java    | 78 +++++++++++++++++++
+ .../android/keyguard/ClockEventController.kt  | 30 +++++++
+ .../src/com/android/systemui/doze/DozeUi.java | 31 +++++++-
+ .../com/android/systemui/doze/EinkAodNight.kt | 31 ++++++++
+ .../systemui/doze/EinkAodSchedule.java        | 57 ++++++++++++++
+ 5 files changed, 224 insertions(+), 3 deletions(-)
+ create mode 100644 packages/SystemUI/multivalentTests/src/com/android/systemui/doze/EinkAodScheduleTest.java
+ create mode 100644 packages/SystemUI/src/com/android/systemui/doze/EinkAodNight.kt
+ create mode 100644 packages/SystemUI/src/com/android/systemui/doze/EinkAodSchedule.java
+
+diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/doze/EinkAodScheduleTest.java b/packages/SystemUI/multivalentTests/src/com/android/systemui/doze/EinkAodScheduleTest.java
+new file mode 100644
+index 000000000000..2086a9743fbd
+--- /dev/null
++++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/doze/EinkAodScheduleTest.java
+@@ -0,0 +1,78 @@
++/*
++ * Copyright (C) 2026 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.doze;
++
++import static org.junit.Assert.assertEquals;
++import static org.junit.Assert.assertFalse;
++import static org.junit.Assert.assertTrue;
++
++import java.util.Calendar;
++import java.util.TimeZone;
++
++import org.junit.Test;
++import org.junit.runner.RunWith;
++import org.junit.runners.JUnit4;
++
++@RunWith(JUnit4.class)
++public class EinkAodScheduleTest {
++    private static final TimeZone MOSCOW = TimeZone.getTimeZone("Europe/Moscow");
++
++    private static long at(int day, int hour, int minute, int second) {
++        Calendar calendar = Calendar.getInstance(MOSCOW);
++        calendar.clear();
++        calendar.set(2026, Calendar.NOVEMBER, day, hour, minute, second);
++        return calendar.getTimeInMillis();
++    }
++
++    @Test
++    public void nextTick_roundsUpToTheNextTenMinutes() {
++        assertEquals(at(24, 12, 40, 0), EinkAodSchedule.nextTick(at(24, 12, 34, 25), MOSCOW));
++    }
++
++    @Test
++    public void nextTick_onABoundary_movesToTheFollowingOne() {
++        assertEquals(at(24, 12, 50, 0), EinkAodSchedule.nextTick(at(24, 12, 40, 0), MOSCOW));
++    }
++
++    @Test
++    public void nextTick_crossesTheHourAndTheDay() {
++        assertEquals(at(24, 13, 0, 0), EinkAodSchedule.nextTick(at(24, 12, 59, 59), MOSCOW));
++        assertEquals(at(25, 0, 0, 0), EinkAodSchedule.nextTick(at(24, 23, 55, 0), MOSCOW));
++    }
++
++    @Test
++    public void nextTick_landsOnTheNightStart() {
++        assertEquals(at(24, 23, 0, 0), EinkAodSchedule.nextTick(at(24, 22, 51, 0), MOSCOW));
++        assertTrue(EinkAodSchedule.isNight(at(24, 23, 0, 0), MOSCOW));
++    }
++
++    @Test
++    public void isNight_coversElevenPmToSevenAm() {
++        assertFalse(EinkAodSchedule.isNight(at(24, 22, 59, 59), MOSCOW));
++        assertTrue(EinkAodSchedule.isNight(at(24, 23, 0, 0), MOSCOW));
++        assertTrue(EinkAodSchedule.isNight(at(25, 3, 0, 0), MOSCOW));
++        assertTrue(EinkAodSchedule.isNight(at(25, 6, 59, 59), MOSCOW));
++        assertFalse(EinkAodSchedule.isNight(at(25, 7, 0, 0), MOSCOW));
++    }
++
++    @Test
++    public void isNight_usesTheGivenZone() {
++        long moscowOneAm = at(25, 1, 0, 0);
++        assertTrue(EinkAodSchedule.isNight(moscowOneAm, MOSCOW));
++        assertFalse(EinkAodSchedule.isNight(moscowOneAm, TimeZone.getTimeZone("UTC")));
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/keyguard/ClockEventController.kt b/packages/SystemUI/src/com/android/keyguard/ClockEventController.kt
+index f579bc4f5d71..75a4b07804c2 100644
+--- a/packages/SystemUI/src/com/android/keyguard/ClockEventController.kt
++++ b/packages/SystemUI/src/com/android/keyguard/ClockEventController.kt
+@@ -22,11 +22,16 @@ import android.content.Context
+ import android.content.Intent
+ import android.content.IntentFilter
+ import android.content.res.Resources
++import android.graphics.Color
++import android.graphics.drawable.ColorDrawable
++import android.graphics.drawable.Drawable
++import android.graphics.drawable.LayerDrawable
+ import android.icu.util.TimeZone as IcuTimeZone
+ import android.os.Trace
+ import android.provider.Settings.Global.ZEN_MODE_IMPORTANT_INTERRUPTIONS
+ import android.provider.Settings.Global.ZEN_MODE_OFF
+ import android.util.TypedValue
++import android.view.Gravity
+ import android.view.View
+ import android.view.View.OnAttachStateChangeListener
+ import android.view.ViewGroup
+@@ -36,11 +41,13 @@ import androidx.annotation.VisibleForTesting
+ import androidx.lifecycle.Lifecycle
+ import androidx.lifecycle.repeatOnLifecycle
+ import com.android.app.tracing.coroutines.launchTraced as launch
++import com.android.internal.R as InternalR
+ import com.android.systemui.broadcast.BroadcastDispatcher
+ import com.android.systemui.customization.clocks.R as clocksR
+ import com.android.systemui.dagger.qualifiers.Background
+ import com.android.systemui.dagger.qualifiers.DisplaySpecific
+ import com.android.systemui.dagger.qualifiers.Main
++import com.android.systemui.doze.EinkAodNight
+ import com.android.systemui.flags.FeatureFlagsClassic
+ import com.android.systemui.flags.Flags.REGION_SAMPLING
+ import com.android.systemui.keyguard.domain.interactor.KeyguardTransitionInteractor
+@@ -466,6 +473,7 @@ constructor(
+                 listenForAnyStateToAodTransition(this)
+                 listenForAnyStateToLockscreenTransition(this)
+                 listenForAnyStateToDozingTransition(this)
++                listenForEinkAodNight(this)
+                 if (com.android.systemui.Flags.newDozingKeyguardStates()) {
+                     listenForDozingToLockscreen(this)
+                 }
+@@ -671,6 +679,28 @@ constructor(
+         }
+     }
+ 
++    private fun listenForEinkAodNight(scope: CoroutineScope): Job {
++        return scope.launch {
++            EinkAodNight.active.collect { night ->
++                clock?.run {
++                    smallClock.view.foreground = if (night) nightCover() else null
++                    largeClock.view.foreground = if (night) nightCover() else null
++                }
++            }
++        }
++    }
++
++    /** Covers the frozen time on the white always-on display with a moon until the device wakes. */
++    private fun nightCover(): Drawable {
++        val moon = context.getDrawable(InternalR.drawable.ic_zen_mode_type_bedtime)!!.mutate()
++        moon.setTint(Color.BLACK)
++        val size = (48 * resources.displayMetrics.density).toInt()
++        return LayerDrawable(arrayOf(ColorDrawable(Color.WHITE), moon)).apply {
++            setLayerGravity(1, Gravity.CENTER)
++            setLayerSize(1, size, size)
++        }
++    }
++
+     class TimeListener(val clockFace: ClockFaceController, val executor: DelayableExecutor) {
+         val predrawListener =
+             ViewTreeObserver.OnPreDrawListener {
+diff --git a/packages/SystemUI/src/com/android/systemui/doze/DozeUi.java b/packages/SystemUI/src/com/android/systemui/doze/DozeUi.java
+index 91c6df3a1901..6418ecc957e7 100644
+--- a/packages/SystemUI/src/com/android/systemui/doze/DozeUi.java
++++ b/packages/SystemUI/src/com/android/systemui/doze/DozeUi.java
+@@ -28,6 +28,7 @@ import android.util.Log;
+ 
+ import androidx.annotation.AnyThread;
+ 
++import com.android.keyguard.EinkKeyguard;
+ import com.android.systemui.dagger.qualifiers.Background;
+ import com.android.systemui.dagger.qualifiers.Main;
+ import com.android.systemui.doze.dagger.DozeScope;
+@@ -37,6 +38,7 @@ import com.android.systemui.util.concurrency.DelayableExecutor;
+ import com.android.systemui.util.wakelock.WakeLock;
+ 
+ import java.util.Calendar;
++import java.util.TimeZone;
+ 
+ import javax.inject.Inject;
+ 
+@@ -56,6 +58,7 @@ public class DozeUi implements DozeMachine.Part {
+     private final DozeParameters mDozeParameters;
+     private final DozeLog mDozeLog;
+     private final DelayableExecutor mBgExecutor;
++    private final boolean mEink;
+     private volatile long mLastTimeTickElapsed = 0;
+     // If time tick is scheduled and there's not a pending runnable to cancel:
+     private volatile boolean mTimeTickScheduled;
+@@ -85,6 +88,7 @@ public class DozeUi implements DozeMachine.Part {
+         mDozeParameters = params;
+         mTimeTicker = new AlarmTimeout(alarmManager, this::onTimeTick, "doze_time_tick", bgHandler);
+         mDozeLog = dozeLog;
++        mEink = EinkKeyguard.isEnabled(context);
+     }
+ 
+     @Override
+@@ -160,6 +164,7 @@ public class DozeUi implements DozeMachine.Part {
+             case FINISH:
+                 mHost.stopDozing();
+                 unscheduleTimeTick();
++                if (mEink) EinkAodNight.setActive(false);
+                 break;
+         }
+         updateAnimateWakeup(newState);
+@@ -188,10 +193,16 @@ public class DozeUi implements DozeMachine.Part {
+         if (mTimeTickScheduled) {
+             return;
+         }
++        long time = System.currentTimeMillis();
++        if (mEink && EinkAodSchedule.isNight(time, TimeZone.getDefault())) {
++            enterNight();
++            return;
++        }
+         mTimeTickScheduled = true;
+ 
+-        long time = System.currentTimeMillis();
+-        long delta = roundToNextMinute(time) - time;
++        long next = mEink
++                ? EinkAodSchedule.nextTick(time, TimeZone.getDefault()) : roundToNextMinute(time);
++        long delta = next - time;
+         boolean scheduled = mTimeTicker.schedule(delta, AlarmTimeout.MODE_RESCHEDULE_IF_SCHEDULED);
+         if (scheduled) {
+             mDozeLog.traceTimeTickScheduled(time, time + delta);
+@@ -199,6 +210,17 @@ public class DozeUi implements DozeMachine.Part {
+         mLastTimeTickElapsed = SystemClock.elapsedRealtime();
+     }
+ 
++    private void enterNight() {
++        if (EinkAodNight.getActive().getValue()) {
++            return;
++        }
++        mHandler.post(mWakeLock.wrap(() -> {
++            EinkAodNight.setActive(true);
++            mHost.dozeTimeTick();
++        }));
++        mHandler.postDelayed(mWakeLock.wrap(mHost::dozeTimeTick), 500);
++    }
++
+     private void unscheduleTimeTick() {
+         if (!mTimeTickScheduled) {
+             return;
+@@ -210,7 +232,10 @@ public class DozeUi implements DozeMachine.Part {
+ 
+     private void verifyLastTimeTick() {
+         long millisSinceLastTick = SystemClock.elapsedRealtime() - mLastTimeTickElapsed;
+-        if (millisSinceLastTick > TIME_TICK_DEADLINE_MILLIS) {
++        long deadline = mEink
++                ? EinkAodSchedule.tickMillis() + TIME_TICK_DEADLINE_MILLIS
++                : TIME_TICK_DEADLINE_MILLIS;
++        if (millisSinceLastTick > deadline) {
+             String delay = Formatter.formatShortElapsedTime(mContext, millisSinceLastTick);
+             mDozeLog.traceMissedTick(delay);
+             Log.e(DozeMachine.TAG, "Missed AOD time tick by " + delay);
+diff --git a/packages/SystemUI/src/com/android/systemui/doze/EinkAodNight.kt b/packages/SystemUI/src/com/android/systemui/doze/EinkAodNight.kt
+new file mode 100644
+index 000000000000..a3809348d236
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/doze/EinkAodNight.kt
+@@ -0,0 +1,31 @@
++/*
++ * Copyright (C) 2026 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.doze
++
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.StateFlow
++
++/** Whether the e-ink always-on display stopped redrawing for the night and hides the time. */
++object EinkAodNight {
++    private val _active = MutableStateFlow(false)
++    @JvmStatic val active: StateFlow<Boolean> = _active
++
++    @JvmStatic
++    fun setActive(active: Boolean) {
++        _active.value = active
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/doze/EinkAodSchedule.java b/packages/SystemUI/src/com/android/systemui/doze/EinkAodSchedule.java
+new file mode 100644
+index 000000000000..7971ee550cc3
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/doze/EinkAodSchedule.java
+@@ -0,0 +1,57 @@
++/*
++ * Copyright (C) 2026 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.doze;
++
++import java.util.Calendar;
++import java.util.TimeZone;
++
++/**
++ * When the e-ink always-on display redraws. Each redraw wakes the device and refreshes the panel,
++ * while the panel keeps its image unpowered, so the clock moves in 10 minute steps and stops at
++ * night until the user wakes the device.
++ */
++public final class EinkAodSchedule {
++    static final int TICK_MINUTES = 10;
++    static final int NIGHT_START_HOUR = 23;
++    static final int NIGHT_END_HOUR = 7;
++
++    private EinkAodSchedule() {}
++
++    public static long tickMillis() {
++        return TICK_MINUTES * 60_000L;
++    }
++
++    public static boolean isNight(long timeMillis, TimeZone zone) {
++        int hour = calendar(timeMillis, zone).get(Calendar.HOUR_OF_DAY);
++        return hour >= NIGHT_START_HOUR || hour < NIGHT_END_HOUR;
++    }
++
++    public static long nextTick(long timeMillis, TimeZone zone) {
++        Calendar calendar = calendar(timeMillis, zone);
++        calendar.set(Calendar.MILLISECOND, 0);
++        calendar.set(Calendar.SECOND, 0);
++        int minute = calendar.get(Calendar.MINUTE);
++        calendar.add(Calendar.MINUTE, TICK_MINUTES - minute % TICK_MINUTES);
++        return calendar.getTimeInMillis();
++    }
++
++    private static Calendar calendar(long timeMillis, TimeZone zone) {
++        Calendar calendar = Calendar.getInstance(zone);
++        calendar.setTimeInMillis(timeMillis);
++        return calendar;
++    }
++}
+-- 
+2.53.0
+

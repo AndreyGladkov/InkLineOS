@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: a9 builder <builder@localhost>
+Date: Fri, 6 Nov 2026 18:32:54 +0300
+Subject: [PATCH] SystemUI: double the E-Ink edge width in the shade
+
+Change-Id: I77ae7f78f7c224cf1714ca965dfb22fea76c7b86
+---
+ .../core/src/com/android/compose/theme/EinkSurfaces.kt        | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/packages/SystemUI/compose/core/src/com/android/compose/theme/EinkSurfaces.kt b/packages/SystemUI/compose/core/src/com/android/compose/theme/EinkSurfaces.kt
+index 4ad40918fc96..b1dcd5fba444 100644
+--- a/packages/SystemUI/compose/core/src/com/android/compose/theme/EinkSurfaces.kt
++++ b/packages/SystemUI/compose/core/src/com/android/compose/theme/EinkSurfaces.kt
+@@ -41,10 +41,10 @@ object EinkSurfaces {
+     fun isFlat(): Boolean =
+         LocalContext.current.resources.getBoolean(R.bool.config_flatWindowAppearance)
+ 
+-    /** Whole-pixel edge width, about 1dp (2px at 300dpi). */
++    /** Whole-pixel edge width, about 2dp (4px at 360dpi). */
+     @Composable
+     @ReadOnlyComposable
+-    fun edgeWidth(): Dp = with(LocalDensity.current) { max(1, density.roundToInt()).toDp() }
++    fun edgeWidth(): Dp = with(LocalDensity.current) { (2 * max(1, density.roundToInt())).toDp() }
+ 
+     /** The edge of an in-window surface on flat devices, null elsewhere. */
+     @Composable
+-- 
+2.53.0
+

@@ -1,0 +1,142 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: a9 builder <builder@localhost>
+Date: Fri, 6 Nov 2026 18:43:52 +0300
+Subject: [PATCH] SystemUI: static Quick Settings page swipe on E-Ink
+
+Change-Id: Id1e2d4dde16edcac38e0b40efe040585db34c206
+---
+ .../panels/ui/compose/PaginatedGridLayout.kt  | 65 ++++++++++++++++++-
+ 1 file changed, 64 insertions(+), 1 deletion(-)
+
+diff --git a/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/PaginatedGridLayout.kt b/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/PaginatedGridLayout.kt
+index 899cf6bdddef..17738c72a5cf 100644
+--- a/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/PaginatedGridLayout.kt
++++ b/packages/SystemUI/src/com/android/systemui/qs/panels/ui/compose/PaginatedGridLayout.kt
+@@ -16,6 +16,7 @@
+ 
+ package com.android.systemui.qs.panels.ui.compose
+ 
++import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+ import androidx.compose.foundation.layout.Arrangement.spacedBy
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.PaddingValues
+@@ -31,16 +32,21 @@ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.remember
++import androidx.compose.runtime.rememberCoroutineScope
+ import androidx.compose.runtime.snapshotFlow
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+ import androidx.compose.ui.input.nestedscroll.nestedScroll
++import androidx.compose.ui.input.pointer.pointerInput
++import androidx.compose.ui.platform.LocalLayoutDirection
+ import androidx.compose.ui.res.integerResource
++import androidx.compose.ui.unit.LayoutDirection
+ import androidx.compose.ui.unit.Velocity
+ import androidx.compose.ui.unit.dp
+ import com.android.compose.animation.scene.ContentScope
+ import com.android.compose.modifiers.padding
++import com.android.compose.theme.EinkSurfaces
+ import com.android.systemui.common.ui.compose.PagerDots
+ import com.android.systemui.compose.modifiers.sysuiResTag
+ import com.android.systemui.development.ui.compose.BuildNumber
+@@ -49,12 +55,16 @@ import com.android.systemui.lifecycle.rememberViewModel
+ import com.android.systemui.qs.panels.dagger.PaginatedBaseLayoutType
+ import com.android.systemui.qs.panels.ui.compose.Dimensions.FooterHeight
+ import com.android.systemui.qs.panels.ui.compose.Dimensions.InterPageSpacing
++import com.android.systemui.qs.panels.ui.compose.Dimensions.StaticSwipeDistance
+ import com.android.systemui.qs.panels.ui.compose.toolbar.EditModeButton
+ import com.android.systemui.qs.panels.ui.viewmodel.PaginatedGridViewModel
+ import com.android.systemui.qs.panels.ui.viewmodel.TileViewModel
+ import com.android.systemui.qs.panels.ui.viewmodel.toolbar.EditModeButtonViewModel
+ import com.android.systemui.res.R
+ import javax.inject.Inject
++import kotlin.math.abs
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.launch
+ 
+ class PaginatedGridLayout
+ @Inject
+@@ -85,6 +95,9 @@ constructor(
+             }
+ 
+         val pagerState = rememberPagerState(0) { pages.size }
++        val staticPaging = EinkSurfaces.isFlat()
++        val scope = rememberCoroutineScope()
++        val layoutDirection = LocalLayoutDirection.current
+ 
+         LaunchedEffect(listening, pagerState) {
+             snapshotFlow { listening() }
+@@ -131,7 +144,20 @@ constructor(
+                 modifier =
+                     Modifier.sysuiResTag("qs_pager")
+                         .padding(horizontal = { -contentPaddingValue.roundToPx() })
+-                        .nestedScroll(nestedScrollConnection),
++                        .nestedScroll(nestedScrollConnection)
++                        .then(
++                            if (staticPaging) {
++                                Modifier.staticPageSwipe(
++                                    pagerState,
++                                    scope,
++                                    layoutDirection,
++                                    viewModel::registerSideSwipeGesture,
++                                )
++                            } else {
++                                Modifier
++                            }
++                        ),
++                userScrollEnabled = !staticPaging,
+                 contentPadding = contentPadding,
+                 pageSpacing = if (pages.size > 1) InterPageSpacing else 0.dp,
+                 beyondViewportPageCount = 1,
+@@ -162,8 +188,45 @@ constructor(
+ private object Dimensions {
+     val FooterHeight = 48.dp
+     val InterPageSpacing = 16.dp
++    val StaticSwipeDistance = 48.dp
+ }
+ 
++/**
++ * E-Ink panels redraw every intermediate pager position, so the page stays put while the finger
++ * moves and its neighbour replaces it in one frame on release.
++ */
++private fun Modifier.staticPageSwipe(
++    pagerState: PagerState,
++    scope: CoroutineScope,
++    layoutDirection: LayoutDirection,
++    onSwipe: () -> Unit,
++): Modifier =
++    pointerInput(pagerState, layoutDirection) {
++        val minDistance = StaticSwipeDistance.toPx()
++        var distance = 0f
++        detectHorizontalDragGestures(
++            onDragStart = { distance = 0f },
++            onDragEnd = {
++                val towardsNext =
++                    if (layoutDirection == LayoutDirection.Rtl) distance > 0 else distance < 0
++                val step =
++                    when {
++                        abs(distance) < minDistance -> 0
++                        towardsNext -> 1
++                        else -> -1
++                    }
++                val target = (pagerState.currentPage + step).coerceIn(0, pagerState.pageCount - 1)
++                if (target != pagerState.currentPage) {
++                    onSwipe()
++                    scope.launch { pagerState.scrollToPage(target) }
++                }
++            },
++        ) { change, dragAmount ->
++            change.consume()
++            distance += dragAmount
++        }
++    }
++
+ @Composable
+ private fun FooterBar(
+     buildNumberViewModelFactory: BuildNumberViewModel.Factory,
+-- 
+2.53.0
+

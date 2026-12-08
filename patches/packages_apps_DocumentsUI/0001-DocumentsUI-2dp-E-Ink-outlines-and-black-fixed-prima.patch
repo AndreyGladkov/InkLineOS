@@ -1,0 +1,164 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrei Gladkov <3080207+AndreyGladkov@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 21:38:43 +0300
+Subject: [PATCH] DocumentsUI: 2dp E-Ink outlines and black fixed primary
+
+Change-Id: Ic8855829697b67bd882bcdcde5ea8978319eaaa3
+---
+ .../values/styles_m3.xml                      | 30 +++++++++----------
+ res-eink/values/eink_theme.xml                |  1 +
+ 2 files changed, 16 insertions(+), 15 deletions(-)
+
+diff --git a/res-eink/flag(com.android.documentsui.flags.use_material3)/values/styles_m3.xml b/res-eink/flag(com.android.documentsui.flags.use_material3)/values/styles_m3.xml
+index 68796b3..689f985 100644
+--- a/res-eink/flag(com.android.documentsui.flags.use_material3)/values/styles_m3.xml
++++ b/res-eink/flag(com.android.documentsui.flags.use_material3)/values/styles_m3.xml
+@@ -5,7 +5,7 @@
+         <item name="cardBackgroundColor">@android:color/white</item>
+         <item name="cardPreventCornerOverlap">false</item>
+         <item name="cardElevation">0dp</item>
+-        <item name="strokeWidth">1dp</item>
++        <item name="strokeWidth">2dp</item>
+         <item name="strokeColor">@android:color/black</item>
+         <item name="rippleColor">@android:color/transparent</item>
+     </style>
+@@ -14,14 +14,14 @@
+         <item name="cardBackgroundColor">@android:color/white</item>
+         <item name="cardElevation">0dp</item>
+         <item name="strokeColor">@android:color/black</item>
+-        <item name="strokeWidth">1dp</item>
++        <item name="strokeWidth">2dp</item>
+         <item name="rippleColor">@android:color/transparent</item>
+     </style>
+     <style name="GridThumbnailCardViewStyle" parent="@style/ThumbnailCardViewStyle">
+         <item name="cardBackgroundColor">@android:color/white</item>
+         <item name="cardElevation">0dp</item>
+         <item name="strokeColor">@android:color/black</item>
+-        <item name="strokeWidth">1dp</item>
++        <item name="strokeWidth">2dp</item>
+         <item name="rippleColor">@android:color/transparent</item>
+     </style>
+     <style name="SnackbarStyle" parent="Widget.Material3.Snackbar">
+@@ -40,7 +40,7 @@
+         <item name="backgroundTint">@android:color/white</item>
+         <item name="iconTint">@android:color/black</item>
+         <item name="strokeColor">@android:color/black</item>
+-        <item name="strokeWidth">1dp</item>
++        <item name="strokeWidth">2dp</item>
+         <item name="rippleColor">@android:color/transparent</item>
+         <item name="android:stateListAnimator">@null</item>
+         <item name="elevation">0dp</item>
+@@ -75,7 +75,7 @@
+         <item name="backgroundTint">@android:color/white</item>
+         <item name="iconTint">@android:color/black</item>
+         <item name="strokeColor">@color/eink_control_stroke</item>
+-        <item name="strokeWidth">1dp</item>
++        <item name="strokeWidth">2dp</item>
+         <item name="rippleColor">@android:color/transparent</item>
+         <item name="android:stateListAnimator">@null</item>
+         <item name="elevation">0dp</item>
+@@ -86,7 +86,7 @@
+         <item name="backgroundTint">@android:color/white</item>
+         <item name="iconTint">@android:color/black</item>
+         <item name="strokeColor">@color/eink_control_stroke</item>
+-        <item name="strokeWidth">1dp</item>
++        <item name="strokeWidth">2dp</item>
+         <item name="rippleColor">@android:color/transparent</item>
+         <item name="android:stateListAnimator">@null</item>
+         <item name="elevation">0dp</item>
+@@ -97,7 +97,7 @@
+         <item name="backgroundTint">@android:color/white</item>
+         <item name="iconTint">@android:color/black</item>
+         <item name="strokeColor">@color/eink_control_stroke</item>
+-        <item name="strokeWidth">1dp</item>
++        <item name="strokeWidth">2dp</item>
+         <item name="rippleColor">@android:color/transparent</item>
+         <item name="android:stateListAnimator">@null</item>
+         <item name="elevation">0dp</item>
+@@ -108,7 +108,7 @@
+         <item name="backgroundTint">@android:color/white</item>
+         <item name="iconTint">@android:color/black</item>
+         <item name="strokeColor">@color/eink_control_stroke</item>
+-        <item name="strokeWidth">1dp</item>
++        <item name="strokeWidth">2dp</item>
+         <item name="rippleColor">@android:color/transparent</item>
+         <item name="android:stateListAnimator">@null</item>
+         <item name="elevation">0dp</item>
+@@ -119,7 +119,7 @@
+         <item name="backgroundTint">@android:color/white</item>
+         <item name="iconTint">@android:color/black</item>
+         <item name="strokeColor">@android:color/black</item>
+-        <item name="strokeWidth">1dp</item>
++        <item name="strokeWidth">2dp</item>
+         <item name="rippleColor">@android:color/transparent</item>
+         <item name="android:stateListAnimator">@null</item>
+         <item name="elevation">0dp</item>
+@@ -172,7 +172,7 @@
+         <item name="android:textColor">@android:color/black</item>
+         <item name="backgroundTint">@android:color/white</item>
+         <item name="iconTint">@android:color/black</item>
+-        <item name="strokeWidth">1dp</item>
++        <item name="strokeWidth">2dp</item>
+         <item name="rippleColor">@android:color/transparent</item>
+         <item name="android:stateListAnimator">@null</item>
+         <item name="elevation">0dp</item>
+@@ -192,7 +192,7 @@
+         <item name="cardElevation">0dp</item>
+         <item name="cardBackgroundColor">@android:color/white</item>
+         <item name="strokeColor">@android:color/black</item>
+-        <item name="strokeWidth">1dp</item>
++        <item name="strokeWidth">2dp</item>
+         <item name="rippleColor">@android:color/transparent</item>
+     </style>
+     <style name="JobProgressItemCardStyle" parent="@style/Widget.Material3.CardView.Filled">
+@@ -200,7 +200,7 @@
+         <item name="shapeAppearance">@style/JobProgressItemCardBaseShape</item>
+         <item name="cardElevation">0dp</item>
+         <item name="strokeColor">@android:color/black</item>
+-        <item name="strokeWidth">1dp</item>
++        <item name="strokeWidth">2dp</item>
+         <item name="rippleColor">@android:color/transparent</item>
+     </style>
+     <style name="JobProgressItemExpandButtonStyle" parent="@style/Widget.Material3.Button.IconButton.Filled">
+@@ -218,7 +218,7 @@
+         <item name="shapeAppearance">@style/ShapeAppearance.Material3.Corner.Full</item>
+         <item name="android:textColor">@android:color/black</item>
+         <item name="strokeColor">@android:color/black</item>
+-        <item name="strokeWidth">1dp</item>
++        <item name="strokeWidth">2dp</item>
+         <item name="rippleColor">@android:color/transparent</item>
+         <item name="android:stateListAnimator">@null</item>
+         <item name="elevation">0dp</item>
+@@ -230,7 +230,7 @@
+         <item name="backgroundTint">@android:color/white</item>
+         <item name="iconTint">@android:color/black</item>
+         <item name="strokeColor">@android:color/black</item>
+-        <item name="strokeWidth">1dp</item>
++        <item name="strokeWidth">2dp</item>
+         <item name="rippleColor">@android:color/transparent</item>
+         <item name="android:stateListAnimator">@null</item>
+         <item name="elevation">0dp</item>
+@@ -238,7 +238,7 @@
+     <style name="BannerStyle" parent="@style/Widget.Material3.CardView.Filled">
+         <item name="android:layout_marginTop">16dp</item>
+         <item name="android:layout_marginBottom">4dp</item>
+-        <item name="strokeWidth">1dp</item>
++        <item name="strokeWidth">2dp</item>
+         <item name="cardBackgroundColor">@android:color/white</item>
+         <item name="cardElevation">0dp</item>
+         <item name="strokeColor">@android:color/black</item>
+diff --git a/res-eink/values/eink_theme.xml b/res-eink/values/eink_theme.xml
+index cfe2b69..34c3082 100644
+--- a/res-eink/values/eink_theme.xml
++++ b/res-eink/values/eink_theme.xml
+@@ -70,6 +70,7 @@
+         <item name="colorOnError">@android:color/white</item>
+         <item name="colorErrorContainer">@android:color/white</item>
+         <item name="colorOnErrorContainer">@android:color/black</item>
++        <item name="colorPrimaryFixedDim">@android:color/black</item>
+         <item name="colorOutline">@android:color/black</item>
+         <item name="colorOutlineVariant">@android:color/black</item>
+         <item name="colorAccent">@android:color/black</item>
+-- 
+2.53.0
+

@@ -1,0 +1,135 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrei Gladkov <3080207+AndreyGladkov@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 21:38:40 +0300
+Subject: [PATCH 08/16] SystemUI notifications only in Ink Launcher
+
+Change-Id: I60cea996610e80d424907464000d69effe6e24e3
+---
+ .../InkLauncherNotificationsCoordinator.kt    | 94 +++++++++++++++++++
+ .../coordinator/NotifCoordinators.kt          |  2 +
+ 2 files changed, 96 insertions(+)
+ create mode 100644 packages/SystemUI/src/com/android/systemui/statusbar/notification/collection/coordinator/InkLauncherNotificationsCoordinator.kt
+
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/collection/coordinator/InkLauncherNotificationsCoordinator.kt b/packages/SystemUI/src/com/android/systemui/statusbar/notification/collection/coordinator/InkLauncherNotificationsCoordinator.kt
+new file mode 100644
+index 000000000000..8ccf61193fdb
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/notification/collection/coordinator/InkLauncherNotificationsCoordinator.kt
+@@ -0,0 +1,94 @@
++/*
++ * Copyright (C) 2026 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.statusbar.notification.collection.coordinator
++
++import android.app.Notification
++import android.database.ContentObserver
++import android.os.Handler
++import android.os.UserHandle
++import com.android.systemui.dagger.qualifiers.Main
++import com.android.systemui.statusbar.notification.collection.NotifPipeline
++import com.android.systemui.statusbar.notification.collection.NotificationEntry
++import com.android.systemui.statusbar.notification.collection.coordinator.dagger.CoordinatorScope
++import com.android.systemui.statusbar.notification.collection.listbuilder.pluggable.NotifFilter
++import com.android.systemui.util.settings.SecureSettings
++import javax.inject.Inject
++
++/**
++ * Ink Launcher lists notifications through its own listener, so while the user turns this on in
++ * InkLine OS Settings the shade, the lock screen, heads-up and status bar icons leave them out.
++ * Filtering here keeps them posted: sounds, the launcher's listener and its dismiss calls work as
++ * before.
++ *
++ * Calls, alarms and full-screen intents stay: with the screen on they show only as heads-up.
++ */
++@CoordinatorScope
++class InkLauncherNotificationsCoordinator
++@Inject
++constructor(
++    @Main private val handler: Handler,
++    private val secureSettings: SecureSettings,
++) : Coordinator {
++
++    private var enabled = false
++
++    private val filter =
++        object : NotifFilter("InkLauncherFilter") {
++            override fun shouldFilterOut(entry: NotificationEntry, now: Long) =
++                enabled && !entry.staysInSystemUi()
++        }
++
++    private val settingObserver =
++        object : ContentObserver(handler) {
++            override fun onChange(selfChange: Boolean) {
++                val nowEnabled = readEnabled()
++                if (nowEnabled != enabled) {
++                    enabled = nowEnabled
++                    filter.invalidateList("$SETTING=$nowEnabled")
++                }
++            }
++        }
++
++    override fun attach(pipeline: NotifPipeline) {
++        pipeline.addPreGroupFilter(filter)
++        enabled = readEnabled()
++        secureSettings.registerContentObserverForUserSync(
++            SETTING,
++            settingObserver,
++            UserHandle.USER_ALL,
++        )
++    }
++
++    private fun readEnabled() =
++        secureSettings.getIntForUser(SETTING, 0, UserHandle.USER_CURRENT) == 1
++
++    private fun NotificationEntry.staysInSystemUi(): Boolean {
++        val notification = sbn.notification
++        // Ink Launcher does not list ongoing notifications (USB mode, media, downloads) or those of running
++        // services, which Android 14+ no longer makes ongoing (DSU), so the shade keeps them.
++        return (notification.flags and Notification.FLAG_ONGOING_EVENT) != 0 ||
++            (notification.flags and Notification.FLAG_FOREGROUND_SERVICE) != 0 ||
++            notification.fullScreenIntent != null ||
++            notification.category == Notification.CATEGORY_CALL ||
++            notification.category == Notification.CATEGORY_ALARM
++    }
++
++    private companion object {
++        // Written by InkLine OS Settings (io.github.andreygladkov.inklineos.settings), 1 or 0.
++        const val SETTING = "inklineos_notifications_in_launcher"
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/notification/collection/coordinator/NotifCoordinators.kt b/packages/SystemUI/src/com/android/systemui/statusbar/notification/collection/coordinator/NotifCoordinators.kt
+index d5aee69bf326..09ce21eb36f4 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/notification/collection/coordinator/NotifCoordinators.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/notification/collection/coordinator/NotifCoordinators.kt
+@@ -41,6 +41,7 @@ constructor(
+     sectionStyleProvider: SectionStyleProvider,
+     hideLocallyDismissedNotifsCoordinator: HideLocallyDismissedNotifsCoordinator,
+     hideNotifsForOtherUsersCoordinator: HideNotifsForOtherUsersCoordinator,
++    inkLauncherNotificationsCoordinator: InkLauncherNotificationsCoordinator,
+     keyguardCoordinator: KeyguardCoordinator,
+     unseenKeyguardCoordinator: OriginalUnseenKeyguardCoordinator,
+     lockScreenMinimalismCoordinator: LockScreenMinimalismCoordinator,
+@@ -81,6 +82,7 @@ constructor(
+         // Attach normal coordinators.
+         mCoordinators.add(hideLocallyDismissedNotifsCoordinator)
+         mCoordinators.add(hideNotifsForOtherUsersCoordinator)
++        mCoordinators.add(inkLauncherNotificationsCoordinator)
+         mCoordinators.add(keyguardCoordinator)
+         if (NotificationMinimalism.isEnabled) {
+             mCoordinators.add(lockScreenMinimalismCoordinator)
+-- 
+2.53.0
+

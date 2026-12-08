@@ -1,0 +1,27 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrei Gladkov <3080207+AndreyGladkov@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 21:38:46 +0300
+Subject: [PATCH] Hisense HLTE556N: always-on display and auto suspend
+ decoupled from the display
+
+---
+ Hisense/HLTE556N/res/values/config.xml | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/Hisense/HLTE556N/res/values/config.xml b/Hisense/HLTE556N/res/values/config.xml
+index d0d9aed..2720921 100644
+--- a/Hisense/HLTE556N/res/values/config.xml
++++ b/Hisense/HLTE556N/res/values/config.xml
+@@ -102,7 +102,9 @@
+     <bool name="config_device_vt_available">true</bool>
+     <bool name="config_device_wfc_ims_available">true</bool>
+     <bool name="config_dozeAfterScreenOff">true</bool>
++    <bool name="config_dozeAlwaysOnDisplayAvailable">true</bool>
+     <bool name="config_hotswapCapable">true</bool>
++    <bool name="config_powerDecoupleAutoSuspendModeFromDisplay">true</bool>
+     <bool name="config_powerDecoupleInteractiveModeFromDisplay">false</bool>
+     <bool name="config_setColorTransformAccelerated">true</bool>
+     <bool name="config_showNavigationBar">true</bool>
+-- 
+2.53.0
+

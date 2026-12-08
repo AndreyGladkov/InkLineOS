@@ -1,0 +1,27 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: a9 builder <builder@localhost>
+Date: Fri, 6 Nov 2026 19:31:50 +0300
+Subject: [PATCH] E-Ink: monochrome theme default during setup
+
+---
+ .../core/res/res/values/hibreak_eink_rendering_defaults.xml | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/bigme-eink/overlay/frameworks/base/core/res/res/values/hibreak_eink_rendering_defaults.xml b/bigme-eink/overlay/frameworks/base/core/res/res/values/hibreak_eink_rendering_defaults.xml
+index 48962a3..edc2c91 100644
+--- a/bigme-eink/overlay/frameworks/base/core/res/res/values/hibreak_eink_rendering_defaults.xml
++++ b/bigme-eink/overlay/frameworks/base/core/res/res/values/hibreak_eink_rendering_defaults.xml
+@@ -11,4 +11,10 @@
+     <bool name="config_opaqueThreeButtonNavigation">true</bool>
+     <bool name="config_staticSystemGestures">true</bool>
+     <bool name="config_predictiveBackAnimation">false</bool>
++
++    <!-- SystemUI writes this default over the SettingsProvider theme while setup is incomplete;
++         it must match the monochrome preset in def_hibreak_theme_customization_overlay_packages. -->
++    <string-array name="theming_defaults">
++        <item>*|MONOCHROMATIC|#333333</item>
++    </string-array>
+ </resources>
+-- 
+2.53.0
+

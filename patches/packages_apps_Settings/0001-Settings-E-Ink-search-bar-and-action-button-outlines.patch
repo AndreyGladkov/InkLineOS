@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: a9 builder <builder@localhost>
+Date: Fri, 6 Nov 2026 22:01:53 +0300
+Subject: [PATCH] Settings: E-Ink search bar and action button outlines match
+ the 2dp edges
+
+Change-Id: Ic0eda846a4dc828ae3271b9f4e37f8fa156fbc2d
+---
+ res/drawable/action_button_bg.xml | 2 +-
+ res/values/styles.xml             | 4 ++--
+ 2 files changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/res/drawable/action_button_bg.xml b/res/drawable/action_button_bg.xml
+index 979700f..4ab13cb 100644
+--- a/res/drawable/action_button_bg.xml
++++ b/res/drawable/action_button_bg.xml
+@@ -26,7 +26,7 @@
+             <shape android:shape="rectangle">
+                 <corners android:radius="8dp" />
+                 <!-- E-Ink: the accent variant is the white container colour; use the ink. -->
+-                <stroke android:width="1dp"
++                <stroke android:width="2dp"
+                     android:color="@androidprv:color/materialColorOutline"/>
+             </shape>
+         </inset>
+diff --git a/res/values/styles.xml b/res/values/styles.xml
+index 4b0ca89..c76ed76 100644
+--- a/res/values/styles.xml
++++ b/res/values/styles.xml
+@@ -593,8 +593,8 @@
+         <item name="android:theme">@style/Theme.MaterialComponents.DayNight</item>
+         <item name="cardCornerRadius">40dp</item>
+         <item name="cardElevation">0dp</item>
+-        <item name="strokeWidth">1dp</item>
+-        <item name="strokeColor">@color/settingslib_materialColorOutlineVariant</item>
++        <item name="strokeWidth">2dp</item>
++        <item name="strokeColor">@color/settingslib_materialColorOutline</item>
+     </style>
+ 
+     <style name="ConditionCardBorderlessButton"
+-- 
+2.53.0
+

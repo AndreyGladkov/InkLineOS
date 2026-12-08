@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: a9 builder <builder@localhost>
+Date: Fri, 6 Nov 2026 23:11:43 +0300
+Subject: [PATCH] Keyguard: E-Ink outlines at 2dp like Launcher and Settings
+
+Change-Id: I72b0cbb8da04a70a0b9f91ae62a5be1a75ca779c
+---
+ packages/SystemUI/src/com/android/keyguard/EinkKeyguard.java | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/packages/SystemUI/src/com/android/keyguard/EinkKeyguard.java b/packages/SystemUI/src/com/android/keyguard/EinkKeyguard.java
+index a2c93e2b7cc4..244d3550d04d 100644
+--- a/packages/SystemUI/src/com/android/keyguard/EinkKeyguard.java
++++ b/packages/SystemUI/src/com/android/keyguard/EinkKeyguard.java
+@@ -32,9 +32,9 @@ public final class EinkKeyguard {
+         return context.getResources().getBoolean(com.android.systemui.customization.R.bool.config_einkKeyguard);
+     }
+ 
+-    /** The edge width: whole pixels, about 1dp (2px at 300dpi), at least one. */
++    /** The edge width: whole pixels, about 2dp (5px at 360dpi), at least one. */
+     public static int strokeWidth(Context context) {
+-        return Math.max(1, Math.round(context.getResources().getDisplayMetrics().density));
++        return Math.max(1, Math.round(2 * context.getResources().getDisplayMetrics().density));
+     }
+ 
+     /** Rounded rectangles use a 12dp corner. */
+-- 
+2.53.0
+

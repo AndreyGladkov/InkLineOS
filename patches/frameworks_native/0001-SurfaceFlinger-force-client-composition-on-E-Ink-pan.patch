@@ -1,0 +1,54 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: a9 builder <builder@localhost>
+Date: Fri, 6 Nov 2026 14:23:14 +0300
+Subject: [PATCH] SurfaceFlinger: force client composition on E-Ink panels
+
+Change-Id: I66bc201d2dbd84f9a62352118e13caee3684f6e9
+---
+ services/surfaceflinger/SurfaceFlinger.cpp | 9 ++++++++-
+ services/surfaceflinger/SurfaceFlinger.h   | 1 +
+ 2 files changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/services/surfaceflinger/SurfaceFlinger.cpp b/services/surfaceflinger/SurfaceFlinger.cpp
+index b48c6b1ea5..188bf2aa5f 100644
+--- a/services/surfaceflinger/SurfaceFlinger.cpp
++++ b/services/surfaceflinger/SurfaceFlinger.cpp
+@@ -486,6 +486,9 @@ SurfaceFlinger::SurfaceFlinger(Factory& factory, SkipInitializationTag)
+ SurfaceFlinger::SurfaceFlinger(Factory& factory) : SurfaceFlinger(factory, SkipInitialization) {
+     SFTRACE_CALL();
+     ALOGI("SurfaceFlinger is starting");
++    // E-Ink panels such as the Hisense A9 show only the client target, never HW overlay planes.
++    mDebugDisableHWC = isClientCompositionRequired();
++    ALOGI_IF(mDebugDisableHWC, "EINK_DISPLAY: forcing client composition");
+ 
+     hasSyncFramework = running_without_sync_framework(true);
+ 
+@@ -9523,8 +9526,12 @@ void SurfaceFlinger::sfdo_scheduleCommit() {
+     setTransactionFlags(eTransactionNeeded | eDisplayTransactionNeeded | eTraversalNeeded);
+ }
+ 
++bool SurfaceFlinger::isClientCompositionRequired() {
++    return base::GetBoolProperty("ro.eink.force_client_composition", false);
++}
++
+ void SurfaceFlinger::sfdo_forceClientComposition(bool enabled) {
+-    mDebugDisableHWC = enabled;
++    mDebugDisableHWC = enabled || isClientCompositionRequired();
+     scheduleRepaint();
+ }
+ 
+diff --git a/services/surfaceflinger/SurfaceFlinger.h b/services/surfaceflinger/SurfaceFlinger.h
+index 4eb212ee0a..aedc90d90a 100644
+--- a/services/surfaceflinger/SurfaceFlinger.h
++++ b/services/surfaceflinger/SurfaceFlinger.h
+@@ -1711,6 +1711,7 @@ private:
+     void sfdo_setDebugFlash(int delay);
+     void sfdo_scheduleComposite();
+     void sfdo_scheduleCommit();
++    static bool isClientCompositionRequired();
+     void sfdo_forceClientComposition(bool enabled);
+     status_t sfdo_forcePacesetter(PhysicalDisplayId displayId);
+     void sfdo_resetForcedPacesetter();
+-- 
+2.53.0
+

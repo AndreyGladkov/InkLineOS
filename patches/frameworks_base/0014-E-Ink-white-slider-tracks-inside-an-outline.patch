@@ -1,0 +1,205 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrei Gladkov <3080207+AndreyGladkov@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 21:38:41 +0300
+Subject: [PATCH 14/16] E-Ink: white slider tracks inside an outline
+
+Change-Id: Ie2e3fd18125667ee7ef9356564369a4039149c47
+---
+ ...expressive_color_slider_track_inactive.xml |  4 +-
+ .../settingslib/widget/SliderPreference.java  |  1 +
+ .../settingslib/widget/SliderTrackEdge.kt     | 74 +++++++++++++++++++
+ .../volume/ui/composable/VolumeSlider.kt      |  4 +-
+ .../ui/VolumeDialogSliderViewBinder.kt        |  4 +-
+ .../ui/compose/VolumeDialogSliderTrack.kt     | 11 +++
+ 6 files changed, 92 insertions(+), 6 deletions(-)
+ create mode 100644 packages/SettingsLib/SliderPreference/src/com/android/settingslib/widget/SliderTrackEdge.kt
+
+diff --git a/packages/SettingsLib/SettingsTheme/res/color-v36/settingslib_expressive_color_slider_track_inactive.xml b/packages/SettingsLib/SettingsTheme/res/color-v36/settingslib_expressive_color_slider_track_inactive.xml
+index 577cd803a7a9..3abc22f48322 100644
+--- a/packages/SettingsLib/SettingsTheme/res/color-v36/settingslib_expressive_color_slider_track_inactive.xml
++++ b/packages/SettingsLib/SettingsTheme/res/color-v36/settingslib_expressive_color_slider_track_inactive.xml
+@@ -22,6 +22,6 @@
+         android:color="@color/settingslib_materialColorOnSurface"
+         android:state_enabled="false"/>
+ 
+-    <!-- E-Ink: one light grey inactive track (the container role is white). -->
+-    <item android:color="#FFBDBDBD" />
++    <!-- E-Ink: white inactive track inside the edge SliderTrackEdge draws. -->
++    <item android:color="#FFFFFFFF" />
+ </selector>
+\ No newline at end of file
+diff --git a/packages/SettingsLib/SliderPreference/src/com/android/settingslib/widget/SliderPreference.java b/packages/SettingsLib/SliderPreference/src/com/android/settingslib/widget/SliderPreference.java
+index faa7b821702d..619f371de486 100644
+--- a/packages/SettingsLib/SliderPreference/src/com/android/settingslib/widget/SliderPreference.java
++++ b/packages/SettingsLib/SliderPreference/src/com/android/settingslib/widget/SliderPreference.java
+@@ -338,6 +338,7 @@ public class SliderPreference extends Preference {
+             Log.e(TAG, "Slider is null in onBindViewHolder.");
+             return;
+         }
++        SliderTrackEdge.addTo(mSlider);
+ 
+         if (mShowSliderValue) {
+             mSlider.setLabelBehavior(LabelFormatter.LABEL_FLOATING);
+diff --git a/packages/SettingsLib/SliderPreference/src/com/android/settingslib/widget/SliderTrackEdge.kt b/packages/SettingsLib/SliderPreference/src/com/android/settingslib/widget/SliderTrackEdge.kt
+new file mode 100644
+index 000000000000..83d87f1a0d12
+--- /dev/null
++++ b/packages/SettingsLib/SliderPreference/src/com/android/settingslib/widget/SliderTrackEdge.kt
+@@ -0,0 +1,74 @@
++/*
++ * Copyright (C) 2026 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.settingslib.widget
++
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.ColorFilter
++import android.graphics.Paint
++import android.graphics.PixelFormat
++import android.graphics.RectF
++import android.graphics.drawable.Drawable
++import com.google.android.material.slider.Slider
++import java.util.Collections
++import java.util.WeakHashMap
++
++/**
++ * Flat E-Ink: the inactive part of the track is white, so an edge around the whole track keeps its
++ * shape, as on the SystemUI volume sliders.
++ */
++internal object SliderTrackEdge {
++    private val edged: MutableSet<Slider> = Collections.newSetFromMap(WeakHashMap())
++
++    @JvmStatic
++    fun addTo(slider: Slider) {
++        if (slider in edged || !FlatEink.isEnabled(slider.resources)) return
++        edged += slider
++        slider.overlay.add(TrackEdgeDrawable(slider))
++    }
++}
++
++private class TrackEdgeDrawable(private val slider: Slider) : Drawable() {
++    private val paint =
++        Paint(Paint.ANTI_ALIAS_FLAG).apply {
++            style = Paint.Style.STROKE
++            strokeWidth = FlatEink.edgeWidthPx(slider.resources).toFloat()
++        }
++    private val rect = RectF()
++
++    override fun draw(canvas: Canvas) {
++        paint.color =
++            slider.trackActiveTintList.getColorForState(slider.drawableState, Color.BLACK)
++        val inset = paint.strokeWidth / 2
++        val halfThickness = slider.trackHeight / 2f
++        // BaseSlider centres the track in its own height unless labels are laid out within
++        // bounds; SliderPreference only uses floating labels or none.
++        val centerY = slider.height / 2f
++        val left = slider.trackSidePadding.toFloat()
++        rect.set(left, centerY - halfThickness, left + slider.trackWidth, centerY + halfThickness)
++        rect.inset(inset, inset)
++        val corner = slider.trackCornerSize - inset
++        canvas.drawRoundRect(rect, corner, corner, paint)
++    }
++
++    override fun setAlpha(alpha: Int) {}
++
++    override fun setColorFilter(colorFilter: ColorFilter?) {}
++
++    @Deprecated("Deprecated in Java")
++    override fun getOpacity() = PixelFormat.TRANSLUCENT
++}
+diff --git a/packages/SystemUI/compose/features/src/com/android/systemui/volume/panel/component/volume/ui/composable/VolumeSlider.kt b/packages/SystemUI/compose/features/src/com/android/systemui/volume/panel/component/volume/ui/composable/VolumeSlider.kt
+index 096501200f7d..d8ab33c3080a 100644
+--- a/packages/SystemUI/compose/features/src/com/android/systemui/volume/panel/component/volume/ui/composable/VolumeSlider.kt
++++ b/packages/SystemUI/compose/features/src/com/android/systemui/volume/panel/component/volume/ui/composable/VolumeSlider.kt
+@@ -135,9 +135,9 @@ fun VolumeSlider(
+                 .padding(vertical = dimensions.verticalPadding),
+             verticalAlignment = Alignment.CenterVertically,
+         ) {
+-            // Flat E-Ink: the container role is white, so the inactive track uses the track grey.
++            // Flat E-Ink: the inactive part is white inside the outline SliderTrack draws.
+             val inactiveTrack =
+-                if (EinkSurfaces.isFlat()) EinkSurfaces.InactiveTrack
++                if (EinkSurfaces.isFlat()) MaterialTheme.colorScheme.surface
+                 else MaterialTheme.colorScheme.surfaceContainerHigh
+             val materialSliderColors =
+                 SliderDefaults.colors(
+diff --git a/packages/SystemUI/src/com/android/systemui/volume/dialog/sliders/ui/VolumeDialogSliderViewBinder.kt b/packages/SystemUI/src/com/android/systemui/volume/dialog/sliders/ui/VolumeDialogSliderViewBinder.kt
+index 70ab98fd5e5b..a5b18aff0a0a 100644
+--- a/packages/SystemUI/src/com/android/systemui/volume/dialog/sliders/ui/VolumeDialogSliderViewBinder.kt
++++ b/packages/SystemUI/src/com/android/systemui/volume/dialog/sliders/ui/VolumeDialogSliderViewBinder.kt
+@@ -91,9 +91,9 @@ private fun VolumeDialogSlider(
+     isVolumeDialogVertical: Boolean,
+     modifier: Modifier = Modifier,
+ ) {
+-    // Flat E-Ink: the container role is white, so the inactive track uses the track grey.
++    // Flat E-Ink: the inactive part is white inside the outline SliderTrack draws.
+     val inactiveTrack =
+-        if (EinkSurfaces.isFlat()) EinkSurfaces.InactiveTrack
++        if (EinkSurfaces.isFlat()) MaterialTheme.colorScheme.surface
+         else MaterialTheme.colorScheme.surfaceContainerHighest
+     val colors =
+         SliderDefaults.colors(
+diff --git a/packages/SystemUI/src/com/android/systemui/volume/dialog/sliders/ui/compose/VolumeDialogSliderTrack.kt b/packages/SystemUI/src/com/android/systemui/volume/dialog/sliders/ui/compose/VolumeDialogSliderTrack.kt
+index 28557c854e1a..fb7422e76212 100644
+--- a/packages/SystemUI/src/com/android/systemui/volume/dialog/sliders/ui/compose/VolumeDialogSliderTrack.kt
++++ b/packages/SystemUI/src/com/android/systemui/volume/dialog/sliders/ui/compose/VolumeDialogSliderTrack.kt
+@@ -16,11 +16,13 @@
+ 
+ package com.android.systemui.volume.dialog.sliders.ui.compose
+ 
++import androidx.compose.foundation.border
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.BoxScope
+ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.height
+ import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.LocalContentColor
+@@ -45,6 +47,7 @@ import androidx.compose.ui.unit.Dp
+ import androidx.compose.ui.unit.LayoutDirection
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.util.fastFirst
++import com.android.compose.theme.EinkSurfaces
+ import kotlin.math.min
+ 
+ @Composable
+@@ -74,6 +77,10 @@ fun SliderTrack(
+                 gapSize = thumbTrackGapSize,
+             )
+         }
++    val outline =
++        EinkSurfaces.border(
++            if (isEnabled) colors.activeTrackColor else colors.disabledActiveTrackColor
++        )
+     Layout(
+         measurePolicy = measurePolicy,
+         content = {
+@@ -94,6 +101,10 @@ fun SliderTrack(
+                                 Modifier.height(trackSize)
+                             }
+                         )
++                        .then(
++                            outline?.let { Modifier.border(it, RoundedCornerShape(trackCornerSize)) }
++                                ?: Modifier
++                        )
+                         .layoutId(Contents.Track),
+             )
+ 
+-- 
+2.53.0
+

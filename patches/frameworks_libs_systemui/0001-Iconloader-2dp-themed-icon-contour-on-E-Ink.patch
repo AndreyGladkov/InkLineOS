@@ -1,0 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: a9 builder <builder@localhost>
+Date: Fri, 6 Nov 2026 22:02:30 +0300
+Subject: [PATCH] Iconloader: 2dp themed icon contour on E-Ink
+
+Change-Id: Ica031af3a874fb2a018ac1e513b22bd03dcbd2b3
+---
+ iconloaderlib/res/values/dimens.xml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/iconloaderlib/res/values/dimens.xml b/iconloaderlib/res/values/dimens.xml
+index e323b20..3cdd7e3 100644
+--- a/iconloaderlib/res/values/dimens.xml
++++ b/iconloaderlib/res/values/dimens.xml
+@@ -17,5 +17,5 @@
+ <resources>
+     <dimen name="profile_badge_size">24dp</dimen>
+     <!-- Inner outline for themed icons; standard icons retain their original styling. -->
+-    <dimen name="themed_icon_border_width">1dp</dimen>
++    <dimen name="themed_icon_border_width">2dp</dimen>
+ </resources>
+-- 
+2.53.0
+

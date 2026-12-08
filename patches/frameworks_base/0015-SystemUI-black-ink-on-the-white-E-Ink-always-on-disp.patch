@@ -1,0 +1,144 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrei Gladkov <3080207+AndreyGladkov@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 21:38:41 +0300
+Subject: [PATCH 15/16] SystemUI: black ink on the white E-Ink always-on
+ display
+
+Change-Id: I053ba64e3399d318f9bb51e1b92370a540df620c
+---
+ .../systemui/shared/clocks/DefaultClockController.kt     | 1 +
+ .../shared/clocks/FlexClockTextViewController.kt         | 4 +++-
+ .../shared/clocks/FlexClockViewGroupController.kt        | 4 +++-
+ .../systemui/statusbar/KeyguardIndicationController.java | 4 +++-
+ .../com/android/systemui/statusbar/LightRevealScrim.kt   | 2 ++
+ .../android/systemui/statusbar/StatusBarIconView.java    | 9 +++++++--
+ 6 files changed, 19 insertions(+), 5 deletions(-)
+
+diff --git a/packages/SystemUI/customization/src/com/android/systemui/shared/clocks/DefaultClockController.kt b/packages/SystemUI/customization/src/com/android/systemui/shared/clocks/DefaultClockController.kt
+index 0e65daddc8d9..3cce53056b18 100644
+--- a/packages/SystemUI/customization/src/com/android/systemui/shared/clocks/DefaultClockController.kt
++++ b/packages/SystemUI/customization/src/com/android/systemui/shared/clocks/DefaultClockController.kt
+@@ -179,6 +179,7 @@ class DefaultClockController(
+         open fun recomputePadding(targetRegion: Rect?) {}
+ 
+         private fun getAodColor(): Int {
++            if (ctx.resources.getBoolean(com.android.systemui.customization.R.bool.config_einkKeyguard)) return Color.BLACK
+             return if (ambientAod()) {
+                 ctx.resources.getColor(android.R.color.system_accent1_100)
+             } else {
+diff --git a/packages/SystemUI/customization/src/com/android/systemui/shared/clocks/FlexClockTextViewController.kt b/packages/SystemUI/customization/src/com/android/systemui/shared/clocks/FlexClockTextViewController.kt
+index ea421a6d697a..df9e55248149 100644
+--- a/packages/SystemUI/customization/src/com/android/systemui/shared/clocks/FlexClockTextViewController.kt
++++ b/packages/SystemUI/customization/src/com/android/systemui/shared/clocks/FlexClockTextViewController.kt
+@@ -201,7 +201,9 @@ open class FlexClockTextViewController(
+                     lockscreenColor = if (clockCtx.context.resources.getBoolean(
+                         com.android.systemui.customization.R.bool.config_einkKeyguard)) android.graphics.Color.BLACK
+                         else theme.getDefaultColor(clockCtx.context),
+-                    aodColor = theme.getAodColor(clockCtx.context),
++                    aodColor = if (clockCtx.context.resources.getBoolean(
++                        com.android.systemui.customization.R.bool.config_einkKeyguard)) android.graphics.Color.BLACK
++                        else theme.getAodColor(clockCtx.context),
+                 )
+                 refreshTime()
+             }
+diff --git a/packages/SystemUI/customization/src/com/android/systemui/shared/clocks/FlexClockViewGroupController.kt b/packages/SystemUI/customization/src/com/android/systemui/shared/clocks/FlexClockViewGroupController.kt
+index c7d11946019f..8ba093a6d515 100644
+--- a/packages/SystemUI/customization/src/com/android/systemui/shared/clocks/FlexClockViewGroupController.kt
++++ b/packages/SystemUI/customization/src/com/android/systemui/shared/clocks/FlexClockViewGroupController.kt
+@@ -184,7 +184,9 @@ class FlexClockViewGroupController(private val clockCtx: ClockContext) : FlexClo
+                     lockscreenColor = if (clockCtx.context.resources.getBoolean(
+                         com.android.systemui.customization.R.bool.config_einkKeyguard)) android.graphics.Color.BLACK
+                         else theme.getDefaultColor(clockCtx.context),
+-                    aodColor = theme.getAodColor(clockCtx.context),
++                    aodColor = if (clockCtx.context.resources.getBoolean(
++                        com.android.systemui.customization.R.bool.config_einkKeyguard)) android.graphics.Color.BLACK
++                        else theme.getAodColor(clockCtx.context),
+                 )
+             }
+ 
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/KeyguardIndicationController.java b/packages/SystemUI/src/com/android/systemui/statusbar/KeyguardIndicationController.java
+index 7f0926a44e01..1779854dd3e9 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/KeyguardIndicationController.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/KeyguardIndicationController.java
+@@ -83,6 +83,7 @@ import androidx.annotation.Nullable;
+ import com.android.internal.annotations.VisibleForTesting;
+ import com.android.internal.app.IBatteryStats;
+ import com.android.internal.widget.LockPatternUtils;
++import com.android.keyguard.EinkKeyguard;
+ import com.android.keyguard.KeyguardUpdateMonitor;
+ import com.android.keyguard.KeyguardUpdateMonitorCallback;
+ import com.android.keyguard.TrustGrantFlags;
+@@ -1138,7 +1139,8 @@ public class KeyguardIndicationController {
+                         .setTextColor(ColorStateList.valueOf(
+                                 useMisalignmentColor
+                                         ? mContext.getColor(R.color.misalignment_text_color)
+-                                        : Color.WHITE));
++                                        : EinkKeyguard.isEnabled(mContext)
++                                                ? Color.BLACK : Color.WHITE));
+                 if (mBiometricMessage != null && newIndication == mBiometricMessage) {
+                     builder.setForceAccessibilityLiveRegionAssertive();
+                 }
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/LightRevealScrim.kt b/packages/SystemUI/src/com/android/systemui/statusbar/LightRevealScrim.kt
+index a56624ca6fbf..ee567706452a 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/LightRevealScrim.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/LightRevealScrim.kt
+@@ -18,6 +18,7 @@ import android.view.View
+ import android.view.animation.PathInterpolator
+ import com.android.app.animation.Interpolators
+ import com.android.app.tracing.coroutines.TrackTracer
++import com.android.keyguard.EinkKeyguard
+ import com.android.keyguard.logging.ScrimLogger
+ import com.android.systemui.shade.TouchLogger
+ import com.android.systemui.statusbar.LightRevealEffect.Companion.getPercentPastThreshold
+@@ -457,6 +458,7 @@ constructor(
+     private val shaderGradientMatrix = Matrix()
+ 
+     init {
++        if (EinkKeyguard.isEnabled(context)) revealGradientEndColor = Color.WHITE
+         revealEffect.setRevealAmountOnScrim(revealAmount, this)
+         setPaintColorFilter()
+         invalidate()
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/StatusBarIconView.java b/packages/SystemUI/src/com/android/systemui/statusbar/StatusBarIconView.java
+index bdf215c7f85b..4c350dfdffaf 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/StatusBarIconView.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/StatusBarIconView.java
+@@ -59,6 +59,7 @@ import com.android.internal.annotations.VisibleForTesting;
+ import com.android.internal.statusbar.StatusBarIcon;
+ import com.android.internal.statusbar.StatusBarIcon.Shape;
+ import com.android.internal.util.ContrastColorUtil;
++import com.android.keyguard.EinkKeyguard;
+ import com.android.systemui.res.R;
+ import com.android.systemui.scene.shared.flag.SceneContainerFlag;
+ import com.android.systemui.statusbar.notification.NotificationContentDescription;
+@@ -647,7 +648,7 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
+     }
+ 
+     private void updateDecorColor() {
+-        int color = NotificationUtils.interpolateColors(mDecorColor, Color.WHITE, mDozeAmount);
++        int color = NotificationUtils.interpolateColors(mDecorColor, dozeColor(), mDozeAmount);
+         if (mDotPaint.getColor() != color) {
+             mDotPaint.setColor(color);
+ 
+@@ -673,6 +674,10 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
+         updateIconColor();
+     }
+ 
++    private int dozeColor() {
++        return EinkKeyguard.isEnabled(getContext()) ? Color.BLACK : Color.WHITE;
++    }
++
+     private void updateIconColor() {
+         if (mShowsConversation) {
+             setColorFilter(null);
+@@ -685,7 +690,7 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
+                 mMatrixColorFilter = new ColorMatrixColorFilter(mMatrix);
+             }
+             int color = NotificationUtils.interpolateColors(
+-                    mCurrentSetColor, Color.WHITE, mDozeAmount);
++                    mCurrentSetColor, dozeColor(), mDozeAmount);
+             updateTintMatrix(mMatrix, color, DARK_ALPHA_BOOST * mDozeAmount);
+             mMatrixColorFilter.setColorMatrixArray(mMatrix);
+             setColorFilter(null);  // setColorFilter only invalidates if the instance changed.
+-- 
+2.53.0
+

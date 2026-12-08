@@ -1,0 +1,72 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: a9 builder <builder@localhost>
+Date: Fri, 6 Nov 2026 22:04:59 +0300
+Subject: [PATCH] SystemUI: E-Ink Quick Settings edges 5px, notification
+ outlines 4px
+
+Change-Id: I6c0dce6e275b38cfdc01a90047d31a2f1d2c050e
+---
+ .../core/src/com/android/compose/theme/EinkSurfaces.kt        | 4 ++--
+ .../SystemUI/res/drawable/notif_footer_btn_background.xml     | 2 +-
+ packages/SystemUI/res/drawable/notification_guts_bg.xml       | 2 +-
+ packages/SystemUI/res/drawable/notification_material_bg.xml   | 2 +-
+ 4 files changed, 5 insertions(+), 5 deletions(-)
+
+diff --git a/packages/SystemUI/compose/core/src/com/android/compose/theme/EinkSurfaces.kt b/packages/SystemUI/compose/core/src/com/android/compose/theme/EinkSurfaces.kt
+index b1dcd5fba444..5f23fb9f04b8 100644
+--- a/packages/SystemUI/compose/core/src/com/android/compose/theme/EinkSurfaces.kt
++++ b/packages/SystemUI/compose/core/src/com/android/compose/theme/EinkSurfaces.kt
+@@ -41,10 +41,10 @@ object EinkSurfaces {
+     fun isFlat(): Boolean =
+         LocalContext.current.resources.getBoolean(R.bool.config_flatWindowAppearance)
+ 
+-    /** Whole-pixel edge width, about 2dp (4px at 360dpi). */
++    /** Whole-pixel edge width, about 2dp (5px at 360dpi). */
+     @Composable
+     @ReadOnlyComposable
+-    fun edgeWidth(): Dp = with(LocalDensity.current) { (2 * max(1, density.roundToInt())).toDp() }
++    fun edgeWidth(): Dp = with(LocalDensity.current) { max(1, (2 * density).roundToInt()).toDp() }
+ 
+     /** The edge of an in-window surface on flat devices, null elsewhere. */
+     @Composable
+diff --git a/packages/SystemUI/res/drawable/notif_footer_btn_background.xml b/packages/SystemUI/res/drawable/notif_footer_btn_background.xml
+index 29c15150f31c..33c15eddeb22 100644
+--- a/packages/SystemUI/res/drawable/notif_footer_btn_background.xml
++++ b/packages/SystemUI/res/drawable/notif_footer_btn_background.xml
+@@ -30,7 +30,7 @@
+                                         the resource workaround is resolved and
+                                         notification_shade_blur is enabled. -->
+                 <solid android:color="@androidprv:color/materialColorSurfaceContainerHigh" />
+-                <stroke android:width="2dp" android:color="@androidprv:color/materialColorOnSurface" />
++                <stroke android:width="1.75dp" android:color="@androidprv:color/materialColorOnSurface" />
+             </shape>
+         </inset>
+     </item>
+diff --git a/packages/SystemUI/res/drawable/notification_guts_bg.xml b/packages/SystemUI/res/drawable/notification_guts_bg.xml
+index e581e71a15af..40248c7e994a 100644
+--- a/packages/SystemUI/res/drawable/notification_guts_bg.xml
++++ b/packages/SystemUI/res/drawable/notification_guts_bg.xml
+@@ -20,5 +20,5 @@
+     <solid android:color="@androidprv:color/materialColorSurfaceContainerHigh" />
+     <!-- E-Ink: the guts cover the row outline, so they carry it, with the row's corner radius. -->
+     <corners android:radius="@dimen/notification_corner_radius" />
+-    <stroke android:width="2dp" android:color="@androidprv:color/materialColorOnSurface" />
++    <stroke android:width="1.75dp" android:color="@androidprv:color/materialColorOnSurface" />
+ </shape>
+diff --git a/packages/SystemUI/res/drawable/notification_material_bg.xml b/packages/SystemUI/res/drawable/notification_material_bg.xml
+index 670fa37cb888..6bc460740039 100644
+--- a/packages/SystemUI/res/drawable/notification_material_bg.xml
++++ b/packages/SystemUI/res/drawable/notification_material_bg.xml
+@@ -37,7 +37,7 @@
+     <item>
+         <shape>
+             <solid android:color="@android:color/transparent" />
+-            <stroke android:width="2dp" android:color="@androidprv:color/materialColorOnSurface" />
++            <stroke android:width="1.75dp" android:color="@androidprv:color/materialColorOnSurface" />
+         </shape>
+     </item>
+ </layer-list>
+\ No newline at end of file
+-- 
+2.53.0
+

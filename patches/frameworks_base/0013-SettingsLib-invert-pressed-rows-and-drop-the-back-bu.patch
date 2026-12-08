@@ -1,0 +1,285 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrei Gladkov <3080207+AndreyGladkov@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 21:38:41 +0300
+Subject: [PATCH 13/16] SettingsLib: invert pressed rows and drop the back
+ button ripple on E-Ink
+
+Change-Id: Ib83e5d8699ebe530b86fcc3768bde0f6192d3145
+---
+ .../CollapsingToolbarDelegate.java            |   1 +
+ .../collapsingtoolbar/FlatNavigationButton.kt |  39 ++++++
+ .../widget/CollapsingCoordinatorLayout.java   |   2 +
+ .../android/settingslib/widget/FlatEink.kt    |  38 ++++++
+ .../settingslib/widget/PressedInversion.kt    | 124 ++++++++++++++++++
+ .../widget/SettingsPreferenceGroupAdapter.kt  |   1 +
+ 6 files changed, 205 insertions(+)
+ create mode 100644 packages/SettingsLib/CollapsingToolbarBaseActivity/src/com/android/settingslib/collapsingtoolbar/FlatNavigationButton.kt
+ create mode 100644 packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/FlatEink.kt
+ create mode 100644 packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/PressedInversion.kt
+
+diff --git a/packages/SettingsLib/CollapsingToolbarBaseActivity/src/com/android/settingslib/collapsingtoolbar/CollapsingToolbarDelegate.java b/packages/SettingsLib/CollapsingToolbarBaseActivity/src/com/android/settingslib/collapsingtoolbar/CollapsingToolbarDelegate.java
+index cfe17890e193..6861ea3f1c8a 100644
+--- a/packages/SettingsLib/CollapsingToolbarBaseActivity/src/com/android/settingslib/collapsingtoolbar/CollapsingToolbarDelegate.java
++++ b/packages/SettingsLib/CollapsingToolbarBaseActivity/src/com/android/settingslib/collapsingtoolbar/CollapsingToolbarDelegate.java
+@@ -186,6 +186,7 @@ public class CollapsingToolbarDelegate {
+                     actionBar.setHomeAsUpIndicator(R.drawable.settingslib_expressive_icon_back);
+                 }
+                 actionBar.setDisplayShowTitleEnabled(true);
++                FlatNavigationButton.removeRipple(mToolbar);
+             }
+         }
+ 
+diff --git a/packages/SettingsLib/CollapsingToolbarBaseActivity/src/com/android/settingslib/collapsingtoolbar/FlatNavigationButton.kt b/packages/SettingsLib/CollapsingToolbarBaseActivity/src/com/android/settingslib/collapsingtoolbar/FlatNavigationButton.kt
+new file mode 100644
+index 000000000000..981844344ed8
+--- /dev/null
++++ b/packages/SettingsLib/CollapsingToolbarBaseActivity/src/com/android/settingslib/collapsingtoolbar/FlatNavigationButton.kt
+@@ -0,0 +1,39 @@
++/*
++ * Copyright (C) 2026 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.settingslib.collapsingtoolbar
++
++import android.widget.ImageButton
++import android.widget.Toolbar
++import com.android.settingslib.widget.FlatEink
++
++/**
++ * Flat E-Ink: the expressive back icon draws its own circle offset from the navigation button,
++ * so the button's ripple shows only as a grey crescent beside it. The framework Toolbar keeps
++ * its navigation button style private, so the background is removed here.
++ */
++object FlatNavigationButton {
++
++    @JvmStatic
++    fun removeRipple(toolbar: Toolbar) {
++        if (!FlatEink.isEnabled(toolbar.resources)) return
++        val icon = toolbar.navigationIcon ?: return
++        for (i in 0 until toolbar.childCount) {
++            val child = toolbar.getChildAt(i)
++            if (child is ImageButton && child.drawable === icon) child.background = null
++        }
++    }
++}
+diff --git a/packages/SettingsLib/CollapsingToolbarBaseActivity/src/com/android/settingslib/collapsingtoolbar/widget/CollapsingCoordinatorLayout.java b/packages/SettingsLib/CollapsingToolbarBaseActivity/src/com/android/settingslib/collapsingtoolbar/widget/CollapsingCoordinatorLayout.java
+index 94b8f4d44bda..79652ddcd87d 100644
+--- a/packages/SettingsLib/CollapsingToolbarBaseActivity/src/com/android/settingslib/collapsingtoolbar/widget/CollapsingCoordinatorLayout.java
++++ b/packages/SettingsLib/CollapsingToolbarBaseActivity/src/com/android/settingslib/collapsingtoolbar/widget/CollapsingCoordinatorLayout.java
+@@ -38,6 +38,7 @@ import androidx.annotation.RequiresApi;
+ import androidx.appcompat.app.AppCompatActivity;
+ import androidx.coordinatorlayout.widget.CoordinatorLayout;
+ 
++import com.android.settingslib.collapsingtoolbar.FlatNavigationButton;
+ import com.android.settingslib.collapsingtoolbar.R;
+ import com.android.settingslib.widget.SettingsThemeHelper;
+ 
+@@ -180,6 +181,7 @@ public class CollapsingCoordinatorLayout extends CoordinatorLayout {
+             if (SettingsThemeHelper.isExpressiveTheme(getContext())) {
+                 actionBar.setHomeAsUpIndicator(R.drawable.settingslib_expressive_icon_back);
+             }
++            FlatNavigationButton.removeRipple(toolbar);
+         }
+     }
+ 
+diff --git a/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/FlatEink.kt b/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/FlatEink.kt
+new file mode 100644
+index 000000000000..bf386a073f79
+--- /dev/null
++++ b/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/FlatEink.kt
+@@ -0,0 +1,38 @@
++/*
++ * Copyright (C) 2026 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.settingslib.widget
++
++import android.content.res.Resources
++import android.os.Build
++import kotlin.math.max
++import kotlin.math.roundToInt
++
++/** Flat E-Ink windows (`config_flatWindowAppearance`): white surfaces carry their own edges. */
++object FlatEink {
++
++    @JvmStatic
++    fun isEnabled(resources: Resources): Boolean {
++        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
++        val id = resources.getIdentifier("config_flatWindowAppearance", "bool", "android")
++        return id != 0 && resources.getBoolean(id)
++    }
++
++    /** Whole-pixel edge of about 2dp, as the row and window outlines. */
++    @JvmStatic
++    fun edgeWidthPx(resources: Resources): Int =
++        max(1, (2 * resources.displayMetrics.density).roundToInt())
++}
+diff --git a/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/PressedInversion.kt b/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/PressedInversion.kt
+new file mode 100644
+index 000000000000..20211551ac03
+--- /dev/null
++++ b/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/PressedInversion.kt
+@@ -0,0 +1,124 @@
++/*
++ * Copyright (C) 2026 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.settingslib.widget
++
++import android.content.res.ColorStateList
++import android.graphics.BlendMode
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.ColorFilter
++import android.graphics.Paint
++import android.graphics.PixelFormat
++import android.graphics.PorterDuff
++import android.graphics.PorterDuffColorFilter
++import android.graphics.Rect
++import android.graphics.RectF
++import android.graphics.drawable.Drawable
++import android.graphics.drawable.DrawableContainer
++import android.graphics.drawable.GradientDrawable
++import android.graphics.drawable.LayerDrawable
++import android.graphics.drawable.RippleDrawable
++import android.os.Build
++import android.view.View
++import androidx.annotation.RequiresApi
++
++/**
++ * Flat E-Ink (`config_flatWindowAppearance`): a pressed row turns black with white text and
++ * icons inside its unchanged edge, instead of the static grey ripple, which the panel can only
++ * show as dither.
++ */
++object PressedInversion {
++
++    @JvmStatic
++    fun apply(row: View) {
++        val background = row.background
++        if (background == null || !FlatEink.isEnabled(row.resources)) return
++        val silhouette = background.copy(row) ?: return
++        val edge = background.copy(row)?.apply { hideRipple(); clearFill() } ?: return
++        background.mutate().hideRipple()
++        row.foreground = InvertWhilePressed(silhouette, edge)
++    }
++
++    private fun Drawable.copy(row: View) = constantState?.newDrawable(row.resources)?.mutate()
++
++    // Under the inversion the grey ripple would turn dark grey instead of black.
++    private fun Drawable.hideRipple() {
++        when (this) {
++            is RippleDrawable -> setColor(ColorStateList.valueOf(Color.TRANSPARENT))
++            is DrawableContainer ->
++                (constantState as? DrawableContainer.DrawableContainerState)
++                    ?.children
++                    ?.forEach { it?.hideRipple() }
++        }
++    }
++
++    private fun Drawable.clearFill() {
++        when (this) {
++            is GradientDrawable -> setColor(Color.TRANSPARENT)
++            is LayerDrawable -> (0 until numberOfLayers).forEach { getDrawable(it)?.clearFill() }
++            is DrawableContainer ->
++                (constantState as? DrawableContainer.DrawableContainerState)
++                    ?.children
++                    ?.forEach { it?.clearFill() }
++        }
++    }
++}
++
++/** Inverts everything under the row's shape, then redraws the edge the inversion turned white. */
++@RequiresApi(Build.VERSION_CODES.Q)
++private class InvertWhilePressed(private val shape: Drawable, private val edge: Drawable) :
++    Drawable() {
++    private val layerPaint = Paint().apply { blendMode = BlendMode.DIFFERENCE }
++    private var pressed = false
++
++    init {
++        shape.colorFilter = PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN)
++    }
++
++    override fun draw(canvas: Canvas) {
++        if (!pressed) return
++        val saved = canvas.saveLayer(RectF(bounds), layerPaint)
++        shape.draw(canvas)
++        canvas.restoreToCount(saved)
++        edge.draw(canvas)
++    }
++
++    override fun onBoundsChange(bounds: Rect) {
++        shape.bounds = bounds
++        edge.bounds = bounds
++    }
++
++    override fun isStateful() = true
++
++    override fun onStateChange(state: IntArray): Boolean {
++        // The shape follows the row's position states; pressed would start its own ripple.
++        val unpressed = state.filter { it != android.R.attr.state_pressed }.toIntArray()
++        shape.state = unpressed
++        edge.state = unpressed
++        val nowPressed = android.R.attr.state_pressed in state
++        if (nowPressed == pressed) return false
++        pressed = nowPressed
++        return true
++    }
++
++    override fun setAlpha(alpha: Int) {}
++
++    override fun setColorFilter(colorFilter: ColorFilter?) {}
++
++    @Deprecated("Deprecated in Java")
++    override fun getOpacity() = PixelFormat.TRANSLUCENT
++}
+diff --git a/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/SettingsPreferenceGroupAdapter.kt b/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/SettingsPreferenceGroupAdapter.kt
+index f868a61a8adb..0a99b2432f5b 100644
+--- a/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/SettingsPreferenceGroupAdapter.kt
++++ b/packages/SettingsLib/SettingsTheme/src/com/android/settingslib/widget/SettingsPreferenceGroupAdapter.kt
+@@ -216,6 +216,7 @@ open class SettingsPreferenceGroupAdapter(preferenceGroup: PreferenceGroup) :
+             v.clipToOutline = backgroundRes != 0
+             v.setBackgroundResource(backgroundRes)
+         }
++        PressedInversion.apply(v)
+     }
+ 
+     private fun getStartEndPadding(position: Int): Pair<Int, Int> {
+-- 
+2.53.0
+

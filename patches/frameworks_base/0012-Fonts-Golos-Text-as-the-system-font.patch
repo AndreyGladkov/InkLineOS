@@ -1,0 +1,227 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrei Gladkov <3080207+AndreyGladkov@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 21:38:40 +0300
+Subject: [PATCH 12/16] Fonts: Golos Text as the system font
+
+Change-Id: Ic337ef5365aa6c19e5d4f26c90298127ca951caf
+---
+ data/fonts/fonts.xml | 185 +++----------------------------------------
+ 1 file changed, 9 insertions(+), 176 deletions(-)
+
+diff --git a/data/fonts/fonts.xml b/data/fonts/fonts.xml
+index c1490ed75e00..9e3db3327628 100644
+--- a/data/fonts/fonts.xml
++++ b/data/fonts/fonts.xml
+@@ -36,200 +36,33 @@
+ <familyset version="23">
+     <!-- first font is default -->
+     <family name="sans-serif">
+-        <font weight="100" style="normal">Roboto-Regular.ttf
+-          <axis tag="ital" stylevalue="0" />
+-          <axis tag="wdth" stylevalue="100" />
++        <font weight="100" style="normal">GolosText-Regular.ttf
+           <axis tag="wght" stylevalue="100" />
+         </font>
+-        <font weight="200" style="normal">Roboto-Regular.ttf
+-          <axis tag="ital" stylevalue="0" />
+-          <axis tag="wdth" stylevalue="100" />
++        <font weight="200" style="normal">GolosText-Regular.ttf
+           <axis tag="wght" stylevalue="200" />
+         </font>
+-        <font weight="300" style="normal">Roboto-Regular.ttf
+-          <axis tag="ital" stylevalue="0" />
+-          <axis tag="wdth" stylevalue="100" />
++        <font weight="300" style="normal">GolosText-Regular.ttf
+           <axis tag="wght" stylevalue="300" />
+         </font>
+-        <font weight="400" style="normal">Roboto-Regular.ttf
+-          <axis tag="ital" stylevalue="0" />
+-          <axis tag="wdth" stylevalue="100" />
++        <font weight="400" style="normal">GolosText-Regular.ttf
+           <axis tag="wght" stylevalue="400" />
+         </font>
+-        <font weight="500" style="normal">Roboto-Regular.ttf
+-          <axis tag="ital" stylevalue="0" />
+-          <axis tag="wdth" stylevalue="100" />
++        <font weight="500" style="normal">GolosText-Regular.ttf
+           <axis tag="wght" stylevalue="500" />
+         </font>
+-        <font weight="600" style="normal">Roboto-Regular.ttf
+-          <axis tag="ital" stylevalue="0" />
+-          <axis tag="wdth" stylevalue="100" />
++        <font weight="600" style="normal">GolosText-Regular.ttf
+           <axis tag="wght" stylevalue="600" />
+         </font>
+-        <font weight="700" style="normal">Roboto-Regular.ttf
+-          <axis tag="ital" stylevalue="0" />
+-          <axis tag="wdth" stylevalue="100" />
++        <font weight="700" style="normal">GolosText-Regular.ttf
+           <axis tag="wght" stylevalue="700" />
+         </font>
+-        <font weight="800" style="normal">Roboto-Regular.ttf
+-          <axis tag="ital" stylevalue="0" />
+-          <axis tag="wdth" stylevalue="100" />
++        <font weight="800" style="normal">GolosText-Regular.ttf
+           <axis tag="wght" stylevalue="800" />
+         </font>
+-        <font weight="900" style="normal">Roboto-Regular.ttf
+-          <axis tag="ital" stylevalue="0" />
+-          <axis tag="wdth" stylevalue="100" />
++        <font weight="900" style="normal">GolosText-Regular.ttf
+           <axis tag="wght" stylevalue="900" />
+         </font>
+-        <font weight="100" style="italic">Roboto-Regular.ttf
+-          <axis tag="ital" stylevalue="1" />
+-          <axis tag="wdth" stylevalue="100" />
+-          <axis tag="wght" stylevalue="100" />
+-        </font>
+-        <font weight="200" style="italic">Roboto-Regular.ttf
+-          <axis tag="ital" stylevalue="1" />
+-          <axis tag="wdth" stylevalue="100" />
+-          <axis tag="wght" stylevalue="200" />
+-        </font>
+-        <font weight="300" style="italic">Roboto-Regular.ttf
+-          <axis tag="ital" stylevalue="1" />
+-          <axis tag="wdth" stylevalue="100" />
+-          <axis tag="wght" stylevalue="300" />
+-        </font>
+-        <font weight="400" style="italic">Roboto-Regular.ttf
+-          <axis tag="ital" stylevalue="1" />
+-          <axis tag="wdth" stylevalue="100" />
+-          <axis tag="wght" stylevalue="400" />
+-        </font>
+-        <font weight="500" style="italic">Roboto-Regular.ttf
+-          <axis tag="ital" stylevalue="1" />
+-          <axis tag="wdth" stylevalue="100" />
+-          <axis tag="wght" stylevalue="500" />
+-        </font>
+-        <font weight="600" style="italic">Roboto-Regular.ttf
+-          <axis tag="ital" stylevalue="1" />
+-          <axis tag="wdth" stylevalue="100" />
+-          <axis tag="wght" stylevalue="600" />
+-        </font>
+-        <font weight="700" style="italic">Roboto-Regular.ttf
+-          <axis tag="ital" stylevalue="1" />
+-          <axis tag="wdth" stylevalue="100" />
+-          <axis tag="wght" stylevalue="700" />
+-        </font>
+-        <font weight="800" style="italic">Roboto-Regular.ttf
+-          <axis tag="ital" stylevalue="1" />
+-          <axis tag="wdth" stylevalue="100" />
+-          <axis tag="wght" stylevalue="800" />
+-        </font>
+-        <font weight="900" style="italic">Roboto-Regular.ttf
+-          <axis tag="ital" stylevalue="1" />
+-          <axis tag="wdth" stylevalue="100" />
+-          <axis tag="wght" stylevalue="900" />
+-        </font>
+-   </family>
+-
+-
+-    <!-- Note that aliases must come after the fonts they reference. -->
+-    <alias name="sans-serif-thin" to="sans-serif" weight="100" />
+-    <alias name="sans-serif-light" to="sans-serif" weight="300" />
+-    <alias name="sans-serif-medium" to="sans-serif" weight="500" />
+-    <alias name="sans-serif-black" to="sans-serif" weight="900" />
+-    <alias name="arial" to="sans-serif" />
+-    <alias name="helvetica" to="sans-serif" />
+-    <alias name="tahoma" to="sans-serif" />
+-    <alias name="verdana" to="sans-serif" />
+-
+-    <family name="sans-serif-condensed">
+-      <font weight="100" style="normal">Roboto-Regular.ttf
+-        <axis tag="ital" stylevalue="0" />
+-        <axis tag="wdth" stylevalue="75" />
+-        <axis tag="wght" stylevalue="100" />
+-      </font>
+-      <font weight="200" style="normal">Roboto-Regular.ttf
+-        <axis tag="ital" stylevalue="0" />
+-        <axis tag="wdth" stylevalue="75" />
+-        <axis tag="wght" stylevalue="200" />
+-      </font>
+-      <font weight="300" style="normal">Roboto-Regular.ttf
+-        <axis tag="ital" stylevalue="0" />
+-        <axis tag="wdth" stylevalue="75" />
+-        <axis tag="wght" stylevalue="300" />
+-      </font>
+-      <font weight="400" style="normal">Roboto-Regular.ttf
+-        <axis tag="ital" stylevalue="0" />
+-        <axis tag="wdth" stylevalue="75" />
+-        <axis tag="wght" stylevalue="400" />
+-      </font>
+-      <font weight="500" style="normal">Roboto-Regular.ttf
+-        <axis tag="ital" stylevalue="0" />
+-        <axis tag="wdth" stylevalue="75" />
+-        <axis tag="wght" stylevalue="500" />
+-      </font>
+-      <font weight="600" style="normal">Roboto-Regular.ttf
+-        <axis tag="ital" stylevalue="0" />
+-        <axis tag="wdth" stylevalue="75" />
+-        <axis tag="wght" stylevalue="600" />
+-      </font>
+-      <font weight="700" style="normal">Roboto-Regular.ttf
+-        <axis tag="ital" stylevalue="0" />
+-        <axis tag="wdth" stylevalue="75" />
+-        <axis tag="wght" stylevalue="700" />
+-      </font>
+-      <font weight="800" style="normal">Roboto-Regular.ttf
+-        <axis tag="ital" stylevalue="0" />
+-        <axis tag="wdth" stylevalue="75" />
+-        <axis tag="wght" stylevalue="800" />
+-      </font>
+-      <font weight="900" style="normal">Roboto-Regular.ttf
+-        <axis tag="ital" stylevalue="0" />
+-        <axis tag="wdth" stylevalue="75" />
+-        <axis tag="wght" stylevalue="900" />
+-      </font>
+-      <font weight="100" style="italic">Roboto-Regular.ttf
+-        <axis tag="ital" stylevalue="1" />
+-        <axis tag="wdth" stylevalue="75" />
+-        <axis tag="wght" stylevalue="100" />
+-      </font>
+-      <font weight="200" style="italic">Roboto-Regular.ttf
+-        <axis tag="ital" stylevalue="1" />
+-        <axis tag="wdth" stylevalue="75" />
+-        <axis tag="wght" stylevalue="200" />
+-      </font>
+-      <font weight="300" style="italic">Roboto-Regular.ttf
+-        <axis tag="ital" stylevalue="1" />
+-        <axis tag="wdth" stylevalue="75" />
+-        <axis tag="wght" stylevalue="300" />
+-      </font>
+-      <font weight="400" style="italic">Roboto-Regular.ttf
+-        <axis tag="ital" stylevalue="1" />
+-        <axis tag="wdth" stylevalue="75" />
+-        <axis tag="wght" stylevalue="400" />
+-      </font>
+-      <font weight="500" style="italic">Roboto-Regular.ttf
+-        <axis tag="ital" stylevalue="1" />
+-        <axis tag="wdth" stylevalue="75" />
+-        <axis tag="wght" stylevalue="500" />
+-      </font>
+-      <font weight="600" style="italic">Roboto-Regular.ttf
+-        <axis tag="ital" stylevalue="1" />
+-        <axis tag="wdth" stylevalue="75" />
+-        <axis tag="wght" stylevalue="600" />
+-      </font>
+-      <font weight="700" style="italic">Roboto-Regular.ttf
+-        <axis tag="ital" stylevalue="1" />
+-        <axis tag="wdth" stylevalue="75" />
+-        <axis tag="wght" stylevalue="700" />
+-      </font>
+-      <font weight="800" style="italic">Roboto-Regular.ttf
+-        <axis tag="ital" stylevalue="1" />
+-        <axis tag="wdth" stylevalue="75" />
+-        <axis tag="wght" stylevalue="800" />
+-      </font>
+-      <font weight="900" style="italic">Roboto-Regular.ttf
+-        <axis tag="ital" stylevalue="1" />
+-        <axis tag="wdth" stylevalue="75" />
+-        <axis tag="wght" stylevalue="900" />
+-      </font>
+     </family>
+     <alias name="sans-serif-condensed-light" to="sans-serif-condensed" weight="300" />
+     <alias name="sans-serif-condensed-medium" to="sans-serif-condensed" weight="500" />
+-- 
+2.53.0
+

@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: a9 builder <builder@localhost>
+Date: Fri, 6 Nov 2026 19:37:48 +0300
+Subject: [PATCH] E-Ink: double the Launcher folder and widget picker outline
+ width
+
+---
+ .../base/core/res/res/drawable/btn_default_mtrl_shape.xml     | 2 +-
+ .../apps/Launcher3/res/values/hibreak_flat_surfaces.xml       | 4 ++--
+ 2 files changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/bigme-eink/overlay/frameworks/base/core/res/res/drawable/btn_default_mtrl_shape.xml b/bigme-eink/overlay/frameworks/base/core/res/res/drawable/btn_default_mtrl_shape.xml
+index 383b695..0d80cd6 100644
+--- a/bigme-eink/overlay/frameworks/base/core/res/res/drawable/btn_default_mtrl_shape.xml
++++ b/bigme-eink/overlay/frameworks/base/core/res/res/drawable/btn_default_mtrl_shape.xml
+@@ -24,7 +24,7 @@
+     <shape android:shape="rectangle">
+         <corners android:radius="?android:attr/buttonCornerRadius" />
+         <solid android:color="?android:attr/colorButtonNormal" />
+-        <stroke android:width="1dp" android:color="?android:attr/colorControlNormal" />
++        <stroke android:width="2dp" android:color="?android:attr/colorControlNormal" />
+         <padding android:left="@*android:dimen/button_padding_horizontal_material"
+                  android:top="@*android:dimen/button_padding_vertical_material"
+                  android:right="@*android:dimen/button_padding_horizontal_material"
+diff --git a/bigme-eink/overlay/packages/apps/Launcher3/res/values/hibreak_flat_surfaces.xml b/bigme-eink/overlay/packages/apps/Launcher3/res/values/hibreak_flat_surfaces.xml
+index c9a92ac..6666d99 100644
+--- a/bigme-eink/overlay/packages/apps/Launcher3/res/values/hibreak_flat_surfaces.xml
++++ b/bigme-eink/overlay/packages/apps/Launcher3/res/values/hibreak_flat_surfaces.xml
+@@ -5,8 +5,8 @@
+     <color name="workspaceAmbientShadowColor">@android:color/transparent</color>
+     <color name="workspaceKeyShadowColor">@android:color/transparent</color>
+     <dimen name="deep_shortcuts_elevation">0dp</dimen>
+-    <dimen name="folder_outline_width">1dp</dimen>
+-    <dimen name="widget_picker_outline_width">1dp</dimen>
++    <dimen name="folder_outline_width">2dp</dimen>
++    <dimen name="widget_picker_outline_width">2dp</dimen>
+     <bool name="config_swipeOnRelease">true</bool>
+     <bool name="config_staticSystemGestures">true</bool>
+     <bool name="config_staticAllApps">true</bool>
+-- 
+2.53.0
+

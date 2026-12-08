@@ -1,0 +1,91 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrei Gladkov <3080207+AndreyGladkov@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 21:38:41 +0300
+Subject: [PATCH] E Ink white surface tint
+
+Change-Id: Ie304fdfc977ea51f8bd9c0708700d5ea530631fc
+---
+ dynamiccolor/ColorSpec2021.java  |  2 +-
+ dynamiccolor/ColorSpec2025.java  |  9 ++++++++-
+ dynamiccolor/EinkColorRoles.java | 15 ++++++++++++++-
+ 3 files changed, 23 insertions(+), 3 deletions(-)
+
+diff --git a/dynamiccolor/ColorSpec2021.java b/dynamiccolor/ColorSpec2021.java
+index 232eeb1..3a552a9 100644
+--- a/dynamiccolor/ColorSpec2021.java
++++ b/dynamiccolor/ColorSpec2021.java
+@@ -336,7 +336,7 @@ class ColorSpec2021 implements ColorSpec {
+     return new DynamicColor.Builder()
+         .setName("surface_tint")
+         .setPalette((s) -> s.primaryPalette)
+-        .setTone((s) -> s.isDark ? 80.0 : 40.0)
++        .setTone(einkTone("surface_tint", (s) -> s.isDark ? 80.0 : 40.0))
+         .setIsBackground(true)
+         .build();
+   }
+diff --git a/dynamiccolor/ColorSpec2025.java b/dynamiccolor/ColorSpec2025.java
+index ec9aaf7..af04448 100644
+--- a/dynamiccolor/ColorSpec2025.java
++++ b/dynamiccolor/ColorSpec2025.java
+@@ -17,6 +17,7 @@
+ package com.google.ux.material.libmonet.dynamiccolor;
+ 
+ import static com.google.ux.material.libmonet.dynamiccolor.EinkColorRoles.einkTone;
++import static com.google.ux.material.libmonet.dynamiccolor.EinkColorRoles.einkUnconstrained;
+ 
+ import static com.google.ux.material.libmonet.dynamiccolor.DynamicScheme.Platform.PHONE;
+ import static com.google.ux.material.libmonet.dynamiccolor.DynamicScheme.Platform.WATCH;
+@@ -593,7 +594,13 @@ final class ColorSpec2025 extends ColorSpec2021 {
+   @Override
+   public DynamicColor surfaceTint() {
+     // Remapped to primary for 2025 spec.
+-    DynamicColor color2025 = primary().toBuilder().setName("surface_tint").build();
++    DynamicColor primary = primary();
++    DynamicColor color2025 = primary.toBuilder()
++        .setName("surface_tint")
++        .setTone(einkTone("surface_tint", primary.tone))
++        .setBackground(einkUnconstrained(primary.background))
++        .setToneDeltaPair(einkUnconstrained(primary.toneDeltaPair))
++        .build();
+     return super.surfaceTint().toBuilder()
+         .extendSpecVersion(SpecVersion.SPEC_2025, color2025)
+         .build();
+diff --git a/dynamiccolor/EinkColorRoles.java b/dynamiccolor/EinkColorRoles.java
+index fbff6a1..ca91457 100644
+--- a/dynamiccolor/EinkColorRoles.java
++++ b/dynamiccolor/EinkColorRoles.java
+@@ -10,10 +10,19 @@ import java.util.function.Function;
+ final class EinkColorRoles {
+   private EinkColorRoles() {}
+ 
++  static boolean isEink(DynamicScheme scheme) {
++    return scheme.variant == Variant.MONOCHROME && !scheme.isDark;
++  }
++
++  /** Drops a contrast or tone-delta constraint that would pull a fixed E-Ink tone off its value. */
++  static <T> Function<DynamicScheme, T> einkUnconstrained(Function<DynamicScheme, T> original) {
++    return (scheme) -> isEink(scheme) ? null : original.apply(scheme);
++  }
++
+   static Function<DynamicScheme, Double> einkTone(
+       String role, Function<DynamicScheme, Double> original) {
+     return (scheme) -> {
+-      if (scheme.variant != Variant.MONOCHROME || scheme.isDark) {
++      if (!isEink(scheme)) {
+         return original.apply(scheme);
+       }
+       return switch (role) {
+@@ -46,6 +55,10 @@ final class EinkColorRoles {
+         case "on_tertiary" -> 100.0;
+         case "on_tertiary_container" -> 0.0;
+         case "tertiary_container" -> 100.0;
++        // Material 3 blends surface_tint into elevated surfaces (4.5 ln(elevation) + 2 percent, about
++        // 11 percent for a 6dp dialog), so a black tint turns the white surfaces of prebuilt apps such
++        // as Google Play services grey.
++        case "surface_tint" -> 100.0;
+         default -> original.apply(scheme);
+       };
+     };
+-- 
+2.53.0
+

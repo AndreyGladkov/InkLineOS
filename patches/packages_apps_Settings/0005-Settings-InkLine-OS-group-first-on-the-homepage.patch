@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrei Gladkov <3080207+AndreyGladkov@users.noreply.github.com>
+Date: Tue, 8 Dec 2026 15:02:03 +0300
+Subject: [PATCH] Settings: InkLine OS group first on the homepage
+
+Change-Id: Ib396f5df9317ff2d6ce627b405be0d5c611de55a
+---
+ res/xml/top_level_settings.xml            | 6 ++++++
+ res/xml/top_level_settings_expressive.xml | 4 ++++
+ 2 files changed, 10 insertions(+)
+
+diff --git a/res/xml/top_level_settings.xml b/res/xml/top_level_settings.xml
+index 975a97a..4d8ff2e 100644
+--- a/res/xml/top_level_settings.xml
++++ b/res/xml/top_level_settings.xml
+@@ -20,6 +20,12 @@
+     xmlns:settings="http://schemas.android.com/apk/res-auto"
+     android:key="top_level_settings">
+ 
++    <PreferenceCategory
++        android:order="-150"
++        android:key="top_level_inkline_category"
++        android:layout="@layout/settingslib_untitled_preference_category">
++    </PreferenceCategory>
++
+     <PreferenceCategory
+         android:order="-140"
+         android:key="top_level_account_category"
+diff --git a/res/xml/top_level_settings_expressive.xml b/res/xml/top_level_settings_expressive.xml
+index 73e1a82..2a718c3 100644
+--- a/res/xml/top_level_settings_expressive.xml
++++ b/res/xml/top_level_settings_expressive.xml
+@@ -20,6 +20,10 @@
+     xmlns:settings="http://schemas.android.com/apk/res-auto"
+     android:key="top_level_settings">
+ 
++    <com.android.settingslib.widget.UntitledPreferenceCategory
++        android:order="-150"
++        android:key="top_level_inkline_category"/>
++
+     <com.android.settingslib.widget.UntitledPreferenceCategory
+         android:order="-130"
+         android:key="top_level_connectivity_category">
+-- 
+2.43.0
+

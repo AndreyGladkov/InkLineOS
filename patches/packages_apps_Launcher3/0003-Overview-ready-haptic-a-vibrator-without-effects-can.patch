@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrei Gladkov <3080207+AndreyGladkov@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 21:38:43 +0300
+Subject: [PATCH 3/6] Overview ready haptic a vibrator without effects can play
+
+Change-Id: Ic293dfd6dbb094d7d9d637e2a04c274cd6194d52
+---
+ .../src/com/android/quickstep/views/EinkOverviewUi.java    | 7 ++++---
+ 1 file changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/quickstep/src/com/android/quickstep/views/EinkOverviewUi.java b/quickstep/src/com/android/quickstep/views/EinkOverviewUi.java
+index 3f71e72..c373450 100644
+--- a/quickstep/src/com/android/quickstep/views/EinkOverviewUi.java
++++ b/quickstep/src/com/android/quickstep/views/EinkOverviewUi.java
+@@ -83,8 +83,9 @@ public final class EinkOverviewUi {
+     }
+ 
+     public static void vibrateOverviewReady(Context context) {
+-        // Same primitive and supported-device fallback as scrolling between task cards.
+-        VibratorWrapper.INSTANCE.get(context).vibrate(RecentsView.SCROLL_VIBRATION_PRIMITIVE,
+-                RecentsView.SCROLL_VIBRATION_PRIMITIVE_SCALE, RecentsView.SCROLL_VIBRATION_FALLBACK);
++        // Not the task card scroll tick: E-Ink phones such as the Hisense A9 have vibrators with no
++        // prebaked effects or primitives, and the framework has fallback patterns only for CLICK,
++        // TICK, DOUBLE_CLICK and HEAVY_CLICK, so TEXTURE_TICK is dropped as ignored_unsupported.
++        VibratorWrapper.INSTANCE.get(context).vibrate(VibratorWrapper.OVERVIEW_HAPTIC);
+     }
+ }
+-- 
+2.53.0
+

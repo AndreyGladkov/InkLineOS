@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrei Gladkov <3080207+AndreyGladkov@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 21:38:45 +0300
+Subject: [PATCH] SettingsIntelligence: 2dp black search bar outline on E-Ink
+
+Change-Id: I6059051c3d0510f1de9baae9031349c43dd44af6
+---
+ res/layout/search_panel.xml | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/res/layout/search_panel.xml b/res/layout/search_panel.xml
+index 9d799c8..38b149e 100644
+--- a/res/layout/search_panel.xml
++++ b/res/layout/search_panel.xml
+@@ -38,8 +38,8 @@
+             app:cardBackgroundColor="@androidprv:color/materialColorSurfaceContainerLowest"
+             app:cardCornerRadius="@dimen/search_bar_corner_radius"
+             app:cardElevation="0dp"
+-            app:strokeColor="@androidprv:color/materialColorOutlineVariant"
+-            app:strokeWidth="1dp">
++            app:strokeColor="@androidprv:color/materialColorOutline"
++            app:strokeWidth="2dp">
+             <Toolbar
+                 android:id="@+id/search_toolbar"
+                 android:layout_width="match_parent"
+-- 
+2.53.0
+

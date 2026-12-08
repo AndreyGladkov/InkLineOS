@@ -1,0 +1,150 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: a9 builder <builder@localhost>
+Date: Fri, 6 Nov 2026 14:22:35 +0300
+Subject: [PATCH] A9: drop the Bigme hardware layer from the E-Ink product
+
+---
+ bigme-device/Android.bp                          |  9 ---------
+ bigme-device/device.mk                           |  5 -----
+ .../base/core/res/res/values/config.xml          |  4 ----
+ bigme-display/.gitignore                         |  1 -
+ bigme-display/display.mk                         | 16 ----------------
+ bigme-display/elan_ktf.idc                       |  4 ----
+ bigme-display/fts_ts_pen.idc                     |  4 ----
+ bigme-eink/eink.mk                               |  3 +--
+ hibreak-common.mk                                | 10 +++-------
+ 9 files changed, 4 insertions(+), 52 deletions(-)
+ delete mode 100644 bigme-device/Android.bp
+ delete mode 100644 bigme-device/device.mk
+ delete mode 100644 bigme-display/.gitignore
+ delete mode 100644 bigme-display/display.mk
+ delete mode 100644 bigme-display/elan_ktf.idc
+ delete mode 100644 bigme-display/fts_ts_pen.idc
+
+diff --git a/bigme-device/Android.bp b/bigme-device/Android.bp
+deleted file mode 100644
+index 6b30158..0000000
+--- a/bigme-device/Android.bp
++++ /dev/null
+@@ -1,9 +0,0 @@
+-package {
+-    default_applicable_licenses: ["Android-Apache-2.0"],
+-}
+-
+-override_android_app {
+-    name: "HiBreakProvision",
+-    base: "Provision",
+-    overrides: ["Provision", "LineageSetupWizard", "SetupWizard"],
+-}
+diff --git a/bigme-device/device.mk b/bigme-device/device.mk
+deleted file mode 100644
+index 6bed12e..0000000
+--- a/bigme-device/device.mk
++++ /dev/null
+@@ -1,5 +0,0 @@
+-# Silent first boot is intentional for this HiBreak-only GSI.
+-PRODUCT_PACKAGES += HiBreakProvision
+-
+-# Only present when explicitly selected by build-hibreak.py --debug-adb.
+--include device/phh/treble/bigme-debug-adb/debug.mk
+diff --git a/bigme-device/overlay/frameworks/base/core/res/res/values/config.xml b/bigme-device/overlay/frameworks/base/core/res/res/values/config.xml
+index 656de1d..a4b0a08 100644
+--- a/bigme-device/overlay/frameworks/base/core/res/res/values/config.xml
++++ b/bigme-device/overlay/frameworks/base/core/res/res/values/config.xml
+@@ -1,10 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+     <integer name="config_defaultNightMode">1</integer>
+-    <!-- The XRZ composer offers one 120 Hz mode (persist.vendor.xrz.fps). Render at
+-         40 Hz (120 / 3) by default; each frame is a full client composite and the
+-         panel cannot show more. Hyper raises min_refresh_rate to the full rate. -->
+-    <integer name="config_defaultRefreshRate">40</integer>
+     <!-- Fallback CROP_AND_SET_WALLPAPER handler: the installed picker (ThemePicker). -->
+     <string name="config_wallpaperCropperPackage" translatable="false">com.android.wallpaper</string>
+ </resources>
+diff --git a/bigme-display/.gitignore b/bigme-display/.gitignore
+deleted file mode 100644
+index f9f473e..0000000
+--- a/bigme-display/.gitignore
++++ /dev/null
+@@ -1 +0,0 @@
+-/eink_key
+diff --git a/bigme-display/display.mk b/bigme-display/display.mk
+deleted file mode 100644
+index a3b3b1d..0000000
+--- a/bigme-display/display.mk
++++ /dev/null
+@@ -1,16 +0,0 @@
+-# HiBreak Pro Color display/input compatibility, retained after debug cleanup.
+-PRODUCT_COPY_FILES += \
+-    device/phh/treble/bigme-display/eink_key:$(TARGET_COPY_OUT_SYSTEM)/eink_key \
+-    device/phh/treble/bigme-display/elan_ktf.idc:$(TARGET_COPY_OUT_SYSTEM)/usr/idc/elan_ktf.idc \
+-    device/phh/treble/bigme-display/fts_ts_pen.idc:$(TARGET_COPY_OUT_SYSTEM)/usr/idc/fts_ts_pen.idc
+-PRODUCT_SYSTEM_PROPERTIES += \
+-    ro.bigme.force_client_composition=true \
+-    persist.vendor.xrz.fps=120 \
+-    persist.vendor.xrz.fps_low=40 \
+-    persist.vendor.xrz.fps_high=50 \
+-    ro.vendor.xrz.display_policy_version=12 \
+-    ro.vendor.xrz.phy_rotation=270 \
+-    ro.vendor.xrz.screen_type=61 \
+-    ro.vendor.xrz.support_eink_animation=1 \
+-    ro.vendor.xrz.support_follow_system_rotate=1 \
+-    vendor.xrz.disable_eink_vsync=1
+diff --git a/bigme-display/elan_ktf.idc b/bigme-display/elan_ktf.idc
+deleted file mode 100644
+index 4bb7abf..0000000
+--- a/bigme-display/elan_ktf.idc
++++ /dev/null
+@@ -1,4 +0,0 @@
+-# Bigme HiBreak Pro Color touch panel is mounted 270 degrees from Android's
+-# portrait logical display.
+-touch.orientationAware = 1
+-touch.orientation = ORIENTATION_270
+diff --git a/bigme-display/fts_ts_pen.idc b/bigme-display/fts_ts_pen.idc
+deleted file mode 100644
+index df41241..0000000
+--- a/bigme-display/fts_ts_pen.idc
++++ /dev/null
+@@ -1,4 +0,0 @@
+-# Bigme HiBreak Pro Color pen digitizer shares the landscape physical panel
+-# orientation with the touch controller.
+-touch.orientationAware = 1
+-touch.orientation = ORIENTATION_270
+diff --git a/bigme-eink/eink.mk b/bigme-eink/eink.mk
+index 98e3816..e8b5d7f 100644
+--- a/bigme-eink/eink.mk
++++ b/bigme-eink/eink.mk
+@@ -1,5 +1,4 @@
+-# HiBreak Pro Color E-Ink services (settings app, daemon) and display properties.
+-$(call inherit-product, vendor/a9_services/a9_services.mk)
++# The A9 E-Ink service and daemon are installed by the A9PatchingService image patcher.
+ PRODUCT_SYSTEM_PROPERTIES += \
+     debug.sf.nobootanimation=1 \
+     ro.surface_flinger.supports_background_blur=0
+diff --git a/hibreak-common.mk b/hibreak-common.mk
+index c6d9a03..d4f9266 100644
+--- a/hibreak-common.mk
++++ b/hibreak-common.mk
+@@ -1,15 +1,11 @@
+-# HiBreak Pro Color GSI: keep the existing kernel/vendor and signing identity.
+-$(call inherit-product, device/phh/treble/bigme-device/device.mk)
+-$(call inherit-product, device/phh/treble/bigme-display/display.mk)
++# E-Ink GSI for the Hisense A9 (HLTE556N): generic HiBreak E-Ink features without the Bigme hardware layer.
+ $(call inherit-product, device/phh/treble/bigme-eink/eink.mk)
+ $(call inherit-product, device/phh/treble/bigme-webview/webview.mk)
+ PRODUCT_COMPRESSED_APEX := false
+-# HiBreak Pro Color vendor is VNDK 31 only. Assign (not append) after the upstream
+-# inherits so the 28/29/30 and gsi_release.mk 32-34 snapshots are not shipped.
+-PRODUCT_EXTRA_VNDK_VERSIONS := 31
+ PRODUCT_PACKAGE_OVERLAYS := device/phh/treble/bigme-device/overlay device/phh/treble/bigme-eink/overlay $(PRODUCT_PACKAGE_OVERLAYS)
+ PRODUCT_SYSTEM_PROPERTIES += ro.adb.secure=1
+-PRODUCT_SYSTEM_PROPERTIES += persist.sys.usb.config=none
++# The A9 panel shows only GPU-composed frames; HW overlay planes never reach it.
++PRODUCT_SYSTEM_PROPERTIES += ro.eink.force_client_composition=true
+ 
+ # Native authenticated adb root support on normal userdebug images.
+ $(call inherit-product, device/phh/treble/adb-root/adb-root.mk)
+-- 
+2.53.0
+
