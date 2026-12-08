@@ -22,18 +22,22 @@ class ControlReceiver : BroadcastReceiver() {
         const val ACTION_REQUEST_STATE = "io.github.andreygladkov.inklineos.settings.action.REQUEST_OFFLINE_STATE"
         const val ACTION_STATE = "io.github.andreygladkov.inklineos.settings.action.OFFLINE_STATE"
         const val EXTRA_ON = "on"
+        const val EXTRA_PARTIAL = "partial"
     }
 }
 
 class StateAnnouncer(private val context: Context, private val controller: OfflineController) {
-    private var announced: Boolean? = null
+    private var announced: Pair<Boolean, Boolean>? = null
 
     fun announce(force: Boolean = false) {
-        val on = controller.isOn
-        if (!force && on == announced) return
-        announced = on
+        val state = controller.state
+        val partial = state.on && state.kind == OfflineKind.PARTIAL
+        if (!force && state.on to partial == announced) return
+        announced = state.on to partial
         context.sendBroadcast(
-            Intent(ControlReceiver.ACTION_STATE).putExtra(ControlReceiver.EXTRA_ON, on),
+            Intent(ControlReceiver.ACTION_STATE)
+                .putExtra(ControlReceiver.EXTRA_ON, state.on)
+                .putExtra(ControlReceiver.EXTRA_PARTIAL, partial),
             ControlReceiver.PERMISSION_CONTROL,
         )
     }

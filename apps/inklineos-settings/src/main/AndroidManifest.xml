@@ -8,15 +8,43 @@
     <!-- A9 Service listens for the state only from a holder of CONTROL; declaring a permission does not grant it. -->
     <uses-permission android:name="io.github.andreygladkov.inklineos.settings.permission.CONTROL" />
 
+    <!-- SystemUI reads the day summary it shows on the lock screen. -->
+    <permission
+        android:name="io.github.andreygladkov.inklineos.settings.permission.READ_DAY_SUMMARY"
+        android:protectionLevel="signature|privileged" />
+
     <uses-feature
         android:name="android.hardware.telephony"
         android:required="false" />
 
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-permission
         android:name="android.permission.MODIFY_PHONE_STATE"
+        tools:ignore="ProtectedPermissions" />
+    <!-- Granted by the platform signature the image signs this app with. -->
+    <uses-permission
+        android:name="android.permission.NETWORK_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission
+        android:name="android.permission.OBSERVE_ROLE_HOLDERS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission
+        android:name="android.permission.WRITE_DEVICE_CONFIG"
+        tools:ignore="ProtectedPermissions" />
+    <!-- The drifting apps can be any installed app, and their uids are what the firewall takes. -->
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+    <uses-permission android:name="io.github.andreygladkov.inklauncher.permission.READ_DRIFTING_APPS" />
+    <!-- Unlocks are counted from the keyguard events of the usage stats. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
 
     <application
@@ -38,10 +66,11 @@
             <meta-data
                 android:name="com.android.settings.category"
                 android:value="com.android.settings.category.ia.homepage" />
-            <!-- Settings frames only the entries inside a group of its homepage; this is the group Google's entry joins. -->
+            <!-- Settings frames only the entries inside a group of its homepage. This group, first on the homepage, comes from
+                 patches/packages_apps_Settings/0005; without it Settings lists the entry outside any group. -->
             <meta-data
                 android:name="com.android.settings.group_key"
-                android:value="top_level_account_category" />
+                android:value="top_level_inkline_category" />
             <meta-data
                 android:name="com.android.settings.title"
                 android:resource="@string/app_name" />
@@ -72,6 +101,16 @@
             android:screenOrientation="portrait" />
 
         <activity
+            android:name=".backlight.BacklightActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".scrollpause.ScrollPauseActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <activity
             android:name="io.github.andreygladkov.ink.ui.InkTimeActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
@@ -88,6 +127,12 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/handle_hold_service" />
         </service>
+
+        <provider
+            android:name=".lockscreen.DaySummaryProvider"
+            android:authorities="io.github.andreygladkov.inklineos.settings.day"
+            android:exported="true"
+            android:readPermission="io.github.andreygladkov.inklineos.settings.permission.READ_DAY_SUMMARY" />
 
         <receiver
             android:name=".offline.TickReceiver"

@@ -36,7 +36,8 @@ class SwitchRow(context: Context) : InkButton(context) {
         val ink = currentTextColor
         val paper = if (ink == style.foreground) style.background else style.foreground
         val right = width - px(paddingDp).toFloat()
-        val top = (height - trackHeightPx) / 2f
+        // On a half pixel the aliased arcs and straight edges round differently, leaving a step on one side.
+        val top = ((height - trackHeightPx) / 2).toFloat()
         track.set(right - trackWidthPx, top, right, top + trackHeightPx)
         val radius = trackHeightPx / 2f
         paint.color = ink

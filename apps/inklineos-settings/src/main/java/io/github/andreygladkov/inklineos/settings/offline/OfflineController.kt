@@ -11,17 +11,41 @@ class OfflineController(
     private val store: OfflineStore,
     private val network: AndroidNetwork,
     private val alarm: ScheduleAlarm,
+    private val launcher: InkLauncher,
+    private val firewall: AppFirewall,
+    location: LocationSwitch,
+    bluetooth: BluetoothSwitch,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) {
     private var switches = network.switches
     private val listeners = mutableListOf<() -> Unit>()
+    private var cutOff: Set<Int>? = null
+    private val location = OfflineSwitch(location::set)
+    private val bluetooth = OfflineSwitch(bluetooth::set)
 
-    val intervals: List<OfflineInterval> get() = store.schedule.intervals
+    val intervals: List<OfflineInterval> get() = store.intervals
+
+    val state: OfflineState get() = store.state
 
     val isOn: Boolean get() = store.state.on
 
+    var settings: OfflineSettings
+        get() = store.settings
+        set(value) {
+            store.settings = value
+            onScheduleTick()
+        }
+
+    val partialAvailability: PartialAvailability
+        get() = when {
+            !firewall.isAvailable -> PartialAvailability.UNSUPPORTED
+            !launcher.isHome -> PartialAvailability.NEEDS_INK_LAUNCHER
+            else -> PartialAvailability.AVAILABLE
+        }
+
     fun start() {
         network.listen(::onNetworkChanged)
+        if (firewall.isAvailable) launcher.listen(::onScheduleTick)
         recordOnline()
         onScheduleTick()
     }
@@ -40,12 +64,12 @@ class OfflineController(
 
     fun saveInterval(index: Int?, interval: OfflineInterval) {
         val current = intervals
-        store.schedule = Schedule(if (index == null) current + interval else current.mapIndexed { i, old -> if (i == index) interval else old })
+        store.intervals = if (index == null) current + interval else current.mapIndexed { i, old -> if (i == index) interval else old }
         onScheduleTick()
     }
 
     fun deleteInterval(index: Int) {
-        store.schedule = Schedule(intervals.filterIndexed { i, _ -> i != index })
+        store.intervals = intervals.filterIndexed { i, _ -> i != index }
         onScheduleTick()
     }
 
@@ -54,15 +78,30 @@ class OfflineController(
         return WidgetContent(
             today = today(),
             modeOn = state.on,
+            partial = state.on && state.kind == OfflineKind.PARTIAL,
             online = switches.online,
             leavesAt = state.leavesAt,
-            onlineToday = store.onlineDay(today()).total(Instant.now(clock), clock.zone),
-            nextOfflineAt = store.schedule.nextStart(now()),
+            onlineToday = store.onlineToday(today()).total(Instant.now(clock), clock.zone),
+            nextOfflineAt = schedule().nextStart(now()),
+        )
+    }
+
+    fun timeToday(): DayTime {
+        val now = Instant.now(clock)
+        val online = store.onlineToday(today())
+        val modeOn = store.modeOnToday(today())
+        return DayTime(
+            online = online.total(now, clock.zone),
+            onlineRunning = online.isRunning(now, clock.zone),
+            modeOn = modeOn.total(now, clock.zone),
+            modeOnRunning = modeOn.isRunning(now, clock.zone),
         )
     }
 
     fun onShutdown() {
-        store.saveOnlineDay(store.onlineDay(today()).update(false, Instant.now(clock), clock.zone), waitForDisk = true)
+        val now = Instant.now(clock)
+        store.saveOnlineToday(store.onlineToday(today()).update(false, now, clock.zone), waitForDisk = true)
+        store.saveModeOnToday(store.modeOnToday(today()).update(false, now, clock.zone), waitForDisk = true)
     }
 
     private fun onNetworkChanged() {
@@ -74,7 +113,11 @@ class OfflineController(
     }
 
     private fun recordOnline() {
-        store.saveOnlineDay(store.onlineDay(today()).update(switches.online, Instant.now(clock), clock.zone))
+        store.saveOnlineToday(store.onlineToday(today()).update(switches.online, Instant.now(clock), clock.zone))
+    }
+
+    private fun recordModeOn() {
+        store.saveModeOnToday(store.modeOnToday(today()).update(store.state.on, Instant.now(clock), clock.zone))
     }
 
     private fun apply(transition: Transition) {
@@ -88,11 +131,32 @@ class OfflineController(
     }
 
     private fun changed() {
+        recordModeOn()
+        restrict(store.state)
         alarm.set(mode().nextTick(store.state, now()), clock.zone)
         listeners.toList().forEach { it() }
     }
 
-    private fun mode() = OfflineMode(store.schedule)
+    /**
+     * Derived from the state rather than sent with transitions, so a changed list of drifting apps or
+     * location and Bluetooth settings reach a running mode too.
+     */
+    private fun restrict(state: OfflineState) {
+        val apps = if (state.on && state.kind == OfflineKind.PARTIAL) launcher.driftingUids() else emptySet()
+        if (apps != cutOff) firewall.cutOff(apps)
+        cutOff = apps
+        location.follow(state.on && store.settings.turnsOffLocation)
+        bluetooth.follow(state.on && store.settings.turnsOffBluetooth)
+    }
+
+    private fun mode(): OfflineMode {
+        val available = partialAvailability == PartialAvailability.AVAILABLE
+        return OfflineMode(schedule(available), defaultKind(available), available)
+    }
+
+    private fun schedule(available: Boolean = partialAvailability == PartialAvailability.AVAILABLE) = Schedule(store.intervals, defaultKind(available), available)
+
+    private fun defaultKind(available: Boolean) = if (available) store.settings.kind else OfflineKind.FULL
 
     private fun now(): LocalDateTime = LocalDateTime.now(clock)
 

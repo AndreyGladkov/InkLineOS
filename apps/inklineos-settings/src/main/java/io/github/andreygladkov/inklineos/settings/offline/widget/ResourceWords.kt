@@ -10,6 +10,8 @@ class ResourceWords(private val context: Context) : WidgetWords {
 
     override val online: String get() = context.getString(R.string.widget_online)
     override val offline: String get() = context.getString(R.string.widget_offline)
+    override val partialOffline: String get() = context.getString(R.string.widget_partial_offline)
+    override fun partialOfflineUntil(time: LocalTime) = context.getString(R.string.widget_partial_offline_until, this.time.format(time))
     override fun offlineUntil(time: LocalTime) = context.getString(R.string.widget_offline_until, this.time.format(time))
     override fun offlineFrom(time: LocalTime) = context.getString(R.string.widget_offline_from, this.time.format(time))
     override fun offlineTomorrowFrom(time: LocalTime) = context.getString(R.string.widget_offline_tomorrow_from, this.time.format(time))

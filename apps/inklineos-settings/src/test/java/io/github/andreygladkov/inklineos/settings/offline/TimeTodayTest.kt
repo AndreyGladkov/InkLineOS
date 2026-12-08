@@ -7,7 +7,7 @@ import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class OnlineDayTest {
+class TimeTodayTest {
     private val zone = ZoneId.of("Europe/Moscow")
 
     private fun instant(hour: Int, minute: Int, date: LocalDate = MONDAY_DATE): Instant =
@@ -15,7 +15,7 @@ class OnlineDayTest {
 
     @Test
     fun `closed stretches add up`() {
-        val day = OnlineDay(MONDAY_DATE)
+        val day = TimeToday(MONDAY_DATE)
             .update(true, instant(8, 0), zone)
             .update(false, instant(9, 30), zone)
             .update(true, instant(12, 0), zone)
@@ -26,14 +26,14 @@ class OnlineDayTest {
 
     @Test
     fun `the open stretch counts up to now`() {
-        val day = OnlineDay(MONDAY_DATE).update(true, instant(10, 0), zone)
+        val day = TimeToday(MONDAY_DATE).update(true, instant(10, 0), zone)
 
         assertEquals(Duration.ofMinutes(45), day.total(instant(10, 45), zone))
     }
 
     @Test
     fun `repeated online or offline updates do not restart the stretch`() {
-        val day = OnlineDay(MONDAY_DATE)
+        val day = TimeToday(MONDAY_DATE)
             .update(true, instant(10, 0), zone)
             .update(true, instant(10, 30), zone)
             .update(false, instant(11, 0), zone)
@@ -44,7 +44,7 @@ class OnlineDayTest {
 
     @Test
     fun `a new day starts from zero`() {
-        val sunday = OnlineDay(SUNDAY_DATE)
+        val sunday = TimeToday(SUNDAY_DATE)
             .update(true, instant(10, 0, SUNDAY_DATE), zone)
             .update(false, instant(11, 0, SUNDAY_DATE), zone)
 
@@ -53,7 +53,7 @@ class OnlineDayTest {
 
     @Test
     fun `a stretch across midnight counts from midnight`() {
-        val day = OnlineDay(SUNDAY_DATE).update(true, instant(22, 0, SUNDAY_DATE), zone)
+        val day = TimeToday(SUNDAY_DATE).update(true, instant(22, 0, SUNDAY_DATE), zone)
 
         assertEquals(Duration.ofMinutes(90), day.total(instant(1, 30), zone))
         assertEquals(Duration.ofMinutes(90), day.update(false, instant(1, 30), zone).total(instant(9, 0), zone))
@@ -61,8 +61,16 @@ class OnlineDayTest {
 
     @Test
     fun `a clock set back does not count negative time`() {
-        val day = OnlineDay(MONDAY_DATE).update(true, instant(10, 0), zone)
+        val day = TimeToday(MONDAY_DATE).update(true, instant(10, 0), zone)
 
         assertEquals(Duration.ZERO, day.update(false, instant(9, 0), zone).total(instant(9, 30), zone))
+    }
+
+    @Test
+    fun `an open stretch is running and a closed one is not`() {
+        val open = TimeToday(MONDAY_DATE).update(true, instant(10, 0), zone)
+
+        assertEquals(true, open.isRunning(instant(11, 0), zone))
+        assertEquals(false, open.update(false, instant(11, 0), zone).isRunning(instant(12, 0), zone))
     }
 }

@@ -1,8 +1,10 @@
 package io.github.andreygladkov.inklineos.settings.offline.ui
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -17,11 +19,15 @@ import io.github.andreygladkov.ink.ui.InkHeader
 import io.github.andreygladkov.ink.ui.InkTextView
 import io.github.andreygladkov.ink.ui.InkWindow
 import io.github.andreygladkov.ink.ui.addSection
-import io.github.andreygladkov.ink.ui.twoLines
 import io.github.andreygladkov.inklineos.settings.R
 import io.github.andreygladkov.inklineos.settings.offline.OfflineInterval
+import io.github.andreygladkov.inklineos.settings.offline.OfflineKind
+import io.github.andreygladkov.inklineos.settings.offline.PartialAvailability
 import io.github.andreygladkov.inklineos.settings.offline.offlineController
 import io.github.andreygladkov.inklineos.settings.offline.widget.ResourceWords
+import io.github.andreygladkov.inklineos.settings.ui.SwitchRow
+import io.github.andreygladkov.inklineos.settings.ui.flushRowParams
+import io.github.andreygladkov.inklineos.settings.ui.headedLines
 import kotlin.math.roundToInt
 
 class OfflineActivity : Activity() {
@@ -29,10 +35,12 @@ class OfflineActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private val minuteTick = Runnable { showStatus() }
     private val onChange = { show() }
-    private lateinit var status: InkTextView
+    private lateinit var status: SwitchRow
     private lateinit var details: InkTextView
-    private lateinit var toggle: InkButton
     private lateinit var intervals: LinearLayout
+    private lateinit var kind: KindChoice
+    private lateinit var location: SwitchRow
+    private lateinit var bluetooth: SwitchRow
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,15 +71,26 @@ class OfflineActivity : Activity() {
         orientation = LinearLayout.VERTICAL
         val padding = dp(PADDING_DP)
         setPadding(padding, padding, padding, padding)
-        status = InkTextView(this@OfflineActivity).apply {
+        status = SwitchRow(this@OfflineActivity).apply {
             textScale = InkStyle.DISPLAY_SCALE
             isBold = true
+            setOnClickListener { controller.toggle() }
         }
-        addView(status, wide())
+        addView(status, flushRowParams(this@OfflineActivity))
         details = InkTextView(this@OfflineActivity)
         addView(details, wide())
-        toggle = InkButton(this@OfflineActivity).apply { setOnClickListener { controller.toggle() } }
-        addView(toggle, wide().apply { topMargin = dp(GAP_DP) })
+        addSection(getString(R.string.mode_settings))
+        kind = KindChoice(this@OfflineActivity, listOf(OfflineKind.FULL, OfflineKind.PARTIAL)) { picked ->
+            controller.settings = controller.settings.copy(kind = picked ?: OfflineKind.FULL)
+        }
+        addView(kind.row, wide().apply { topMargin = dp(GAP_DP) })
+        addView(kind.note, wide())
+        location = SwitchRow(this@OfflineActivity).apply {
+            setOnClickListener { controller.settings = controller.settings.copy(turnsOffLocation = !controller.settings.turnsOffLocation) }
+        }
+        addView(location, flushRowParams(this@OfflineActivity).apply { topMargin = dp(GAP_DP) })
+        bluetooth = SwitchRow(this@OfflineActivity).apply { setOnClickListener { toggleBluetooth() } }
+        addView(bluetooth, flushRowParams(this@OfflineActivity).apply { topMargin = dp(GAP_DP) })
         addSection(getString(R.string.schedule))
         intervals = LinearLayout(this@OfflineActivity).apply { orientation = LinearLayout.VERTICAL }
         addView(intervals, wide())
@@ -85,7 +104,7 @@ class OfflineActivity : Activity() {
 
     private fun show() {
         showStatus()
-        toggle.setText(if (controller.widgetContent().modeOn) R.string.go_online else R.string.go_offline)
+        showSettings()
         showIntervals(controller.intervals)
     }
 
@@ -93,9 +112,36 @@ class OfflineActivity : Activity() {
         val content = controller.widgetContent()
         val words = ResourceWords(this)
         status.setTextIfChanged(content.title(words))
+        status.isChecked = !content.modeOn
         details.setTextIfChanged(content.details(words).joinToString("\n"))
         handler.removeCallbacks(minuteTick)
         if (content.online) handler.postDelayed(minuteTick, MINUTE_MS - content.onlineToday.toMillis() % MINUTE_MS)
+    }
+
+    private fun showSettings() {
+        val settings = controller.settings
+        val partial = controller.partialAvailability
+        val shownKind = if (partial == PartialAvailability.AVAILABLE) settings.kind else OfflineKind.FULL
+        kind.show(shownKind, partial, getString(if (shownKind == OfflineKind.FULL) R.string.kind_full_summary else R.string.kind_partial_summary))
+        location.text = location.headedLines(getString(R.string.turns_off_location), getString(R.string.turned_back_on_summary))
+        location.isChecked = settings.turnsOffLocation
+        bluetooth.text = bluetooth.headedLines(getString(R.string.turns_off_bluetooth), getString(R.string.turned_back_on_summary))
+        bluetooth.isChecked = settings.turnsOffBluetooth
+    }
+
+    private fun toggleBluetooth() {
+        val turnsOff = !controller.settings.turnsOffBluetooth
+        if (turnsOff && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), REQUEST_BLUETOOTH)
+        } else {
+            controller.settings = controller.settings.copy(turnsOffBluetooth = turnsOff)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (requestCode == REQUEST_BLUETOOTH && grantResults.firstOrNull() == PERMISSION_GRANTED) {
+            controller.settings = controller.settings.copy(turnsOffBluetooth = true)
+        }
     }
 
     private fun showIntervals(list: List<OfflineInterval>) {
@@ -114,11 +160,15 @@ class OfflineActivity : Activity() {
             intervals.addView(InkButton(this).apply {
                 isBordered = false
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                text = twoLines(getString(R.string.interval_range, time.format(interval.start), time.format(interval.end)), days.days(interval.days))
+                val range = getString(R.string.interval_range, time.format(interval.start), time.format(interval.end))
+                val timing = interval.kind?.let { "$range · ${getString(kindLabel(it))}" } ?: range
+                text = if (interval.name.isEmpty()) headedLines(timing, days.days(interval.days)) else headedLines(interval.name, "$timing · ${days.days(interval.days)}")
                 setOnClickListener { startActivity(IntervalEditActivity.edit(this@OfflineActivity, index)) }
-            }, wide())
+            }, flushRowParams(this))
         }
     }
+
+    private fun kindLabel(kind: OfflineKind) = if (kind == OfflineKind.FULL) R.string.kind_full else R.string.kind_partial
 
     private fun InkTextView.setTextIfChanged(value: String) {
         if (text.toString() != value) text = value
@@ -133,6 +183,7 @@ class OfflineActivity : Activity() {
         private const val PADDING_DP = 16f
         private const val GAP_DP = 8f
         private const val MINUTE_MS = 60_000L
+        private const val REQUEST_BLUETOOTH = 1
 
         fun fromSettings(context: Context): Intent = Intent(context, OfflineActivity::class.java).putExtra(EXTRA_FROM_SETTINGS, true)
     }

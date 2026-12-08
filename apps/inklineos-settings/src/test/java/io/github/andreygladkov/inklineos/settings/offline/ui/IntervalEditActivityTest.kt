@@ -8,6 +8,7 @@ import io.github.andreygladkov.ink.A9_QUALIFIERS
 import io.github.andreygladkov.ink.contentRoot
 import io.github.andreygladkov.ink.find
 import io.github.andreygladkov.ink.ui.InkButton
+import io.github.andreygladkov.ink.ui.InkEditText
 import io.github.andreygladkov.ink.ui.InkTextView
 import io.github.andreygladkov.ink.ui.InkTimeActivity
 import io.github.andreygladkov.inklineos.settings.offline.OfflineInterval
@@ -67,6 +68,24 @@ class IntervalEditActivityTest {
         assertEquals(setOf(DayOfWeek.MONDAY), controller.intervals.single().days)
     }
 
+    @Test fun aNewIntervalIsSavedWithTheNameTyped() {
+        val activity = open(IntervalEditActivity.create(context))
+        nameField(activity).setText("  Сон ")
+        back(activity)
+        assertTrue(activity.isFinishing)
+        assertEquals("Сон", controller.intervals.single().name)
+    }
+
+    @Test fun anIntervalShowsItsNameAndIsRenamed() {
+        controller.saveInterval(null, OfflineInterval(LocalTime.of(13, 0), LocalTime.of(14, 0), setOf(DayOfWeek.MONDAY), name = "Обед"))
+        val activity = open(IntervalEditActivity.edit(context, 0))
+        assertEquals("Обед", nameField(activity).text.toString())
+        nameField(activity).setText("")
+        back(activity)
+        assertTrue(activity.isFinishing)
+        assertEquals(OfflineInterval(LocalTime.of(13, 0), LocalTime.of(14, 0), setOf(DayOfWeek.MONDAY)), controller.intervals.single())
+    }
+
     private fun open(intent: Intent) = Robolectric.buildActivity(IntervalEditActivity::class.java, intent).setup().get()
 
     private fun chooseTime(activity: IntervalEditActivity, shown: String, time: LocalTime) {
@@ -78,6 +97,8 @@ class IntervalEditActivityTest {
     private fun back(activity: IntervalEditActivity) = contentRoot(activity).find<InkButton>().single { it.contentDescription == "Назад" }.performClick()
 
     private fun button(activity: IntervalEditActivity, label: String) = contentRoot(activity).find<InkButton>().first { it.text.toString() == label }
+
+    private fun nameField(activity: IntervalEditActivity) = contentRoot(activity).find<InkEditText>().single()
 
     private fun texts(activity: IntervalEditActivity) = contentRoot(activity).find<InkTextView>().map { it.text.toString() }
 }

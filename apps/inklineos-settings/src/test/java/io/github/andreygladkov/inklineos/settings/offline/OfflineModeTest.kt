@@ -101,4 +101,60 @@ class OfflineModeTest {
         val shortened = OfflineMode(Schedule(listOf(night.copy(end = LocalTime.of(5, 0)))))
         assertEquals(at(MONDAY_DATE, 5, 0), shortened.nextTick(OfflineState(scheduleSkippedUntil = nightEnd), at(MONDAY_DATE, 1, 0)))
     }
+
+    private val partialNight = night.copy(kind = OfflineKind.PARTIAL)
+    private val partialMode = OfflineMode(Schedule(listOf(partialNight)))
+
+    @Test
+    fun `a partial period leaves the network alone when it starts and ends`() {
+        val entered = partialMode.onScheduleTick(OfflineState(), at(SUNDAY_DATE, 23, 0))
+
+        assertEquals(Transition(OfflineState(on = true, kind = OfflineKind.PARTIAL, leavesAt = nightEnd)), entered)
+        assertEquals(Transition(OfflineState()), partialMode.onScheduleTick(entered.state, nightEnd))
+    }
+
+    @Test
+    fun `the mode entered by hand takes the mode's kind`() {
+        val mode = OfflineMode(Schedule(listOf(night)), defaultKind = OfflineKind.PARTIAL)
+
+        assertEquals(Transition(OfflineState(on = true, kind = OfflineKind.PARTIAL)), mode.onUserToggle(OfflineState(), at(MONDAY_DATE, 12, 0)))
+    }
+
+    @Test
+    fun `turning the network on by hand does not end a partial mode`() {
+        val partial = OfflineState(on = true, kind = OfflineKind.PARTIAL, leavesAt = nightEnd)
+
+        assertEquals(Transition(partial), partialMode.onNetworkTurnedOnByUser(partial, at(MONDAY_DATE, 1, 0)))
+    }
+
+    @Test
+    fun `the kind changes at the border of touching intervals`() {
+        val morning = OfflineInterval(LocalTime.of(9, 0), LocalTime.of(12, 0), DayOfWeek.entries.toSet(), OfflineKind.FULL)
+        val afternoon = OfflineInterval(LocalTime.of(12, 0), LocalTime.of(18, 0), DayOfWeek.entries.toSet(), OfflineKind.PARTIAL)
+        val mode = OfflineMode(Schedule(listOf(morning, afternoon)))
+        val full = OfflineState(on = true, kind = OfflineKind.FULL, leavesAt = at(MONDAY_DATE, 12, 0))
+
+        val toPartial = mode.onScheduleTick(full, at(MONDAY_DATE, 12, 0))
+
+        assertEquals(Transition(OfflineState(on = true, kind = OfflineKind.PARTIAL, leavesAt = at(MONDAY_DATE, 18, 0)), NetworkCommand.TURN_ON), toPartial)
+    }
+
+    @Test
+    fun `a partial mode ends when the partial kind becomes unavailable`() {
+        val unavailable = OfflineMode(Schedule(listOf(partialNight), partialAvailable = false), partialAvailable = false)
+        val partial = OfflineState(on = true, kind = OfflineKind.PARTIAL)
+
+        assertEquals(Transition(OfflineState()), unavailable.onScheduleTick(partial, at(MONDAY_DATE, 1, 0)))
+    }
+
+    @Test
+    fun `a full period starts right away when a partial mode ends for want of Ink Launcher`() {
+        val unavailable = OfflineMode(Schedule(listOf(night), partialAvailable = false), partialAvailable = false)
+        val partial = OfflineState(on = true, kind = OfflineKind.PARTIAL)
+
+        assertEquals(
+            Transition(OfflineState(on = true, leavesAt = nightEnd), NetworkCommand.TURN_OFF),
+            unavailable.onScheduleTick(partial, at(MONDAY_DATE, 1, 0)),
+        )
+    }
 }

@@ -83,4 +83,43 @@ class ScheduleTest {
         assertFailsWith<IllegalArgumentException> { OfflineInterval(LocalTime.NOON, LocalTime.NOON, everyDay) }
         assertFailsWith<IllegalArgumentException> { OfflineInterval(LocalTime.NOON, LocalTime.MIDNIGHT, emptySet()) }
     }
+
+    @Test
+    fun `an interval without its own kind takes the mode's kind`() {
+        val schedule = Schedule(listOf(night), defaultKind = OfflineKind.PARTIAL)
+
+        assertEquals(OfflineKind.PARTIAL, schedule.periodAt(at(MONDAY_DATE, 1, 0))?.kind)
+        assertEquals(OfflineKind.FULL, Schedule(listOf(night.copy(kind = OfflineKind.FULL)), OfflineKind.PARTIAL).periodAt(at(MONDAY_DATE, 1, 0))?.kind)
+    }
+
+    @Test
+    fun `touching intervals of different kinds change kind at their border`() {
+        val morning = OfflineInterval(LocalTime.of(9, 0), LocalTime.of(12, 0), everyDay, OfflineKind.FULL)
+        val afternoon = OfflineInterval(LocalTime.of(12, 0), LocalTime.of(18, 0), everyDay, OfflineKind.PARTIAL)
+        val schedule = Schedule(listOf(morning, afternoon))
+
+        assertEquals(Period(at(MONDAY_DATE, 9, 0), at(MONDAY_DATE, 12, 0), OfflineKind.FULL), schedule.periodAt(at(MONDAY_DATE, 10, 0)))
+        assertEquals(Period(at(MONDAY_DATE, 12, 0), at(MONDAY_DATE, 18, 0), OfflineKind.PARTIAL), schedule.periodAt(at(MONDAY_DATE, 12, 0)))
+        assertEquals(at(MONDAY_DATE, 12, 0), schedule.nextChange(at(MONDAY_DATE, 10, 0)))
+    }
+
+    @Test
+    fun `where intervals of different kinds overlap the full kind wins`() {
+        val morning = OfflineInterval(LocalTime.of(9, 0), LocalTime.of(12, 0), everyDay, OfflineKind.PARTIAL)
+        val midday = OfflineInterval(LocalTime.of(11, 0), LocalTime.of(14, 0), everyDay, OfflineKind.FULL)
+
+        assertEquals(
+            Period(at(MONDAY_DATE, 9, 0), at(MONDAY_DATE, 14, 0), OfflineKind.FULL),
+            Schedule(listOf(morning, midday)).periodAt(at(MONDAY_DATE, 10, 0)),
+        )
+    }
+
+    @Test
+    fun `partial intervals are left out while the partial kind is unavailable`() {
+        val partialNight = night.copy(kind = OfflineKind.PARTIAL)
+        val schedule = Schedule(listOf(partialNight, lunchOnWeekdays), partialAvailable = false)
+
+        assertNull(schedule.periodAt(at(MONDAY_DATE, 1, 0)))
+        assertEquals(at(MONDAY_DATE, 13, 0), schedule.nextStart(at(MONDAY_DATE, 1, 0)))
+    }
 }

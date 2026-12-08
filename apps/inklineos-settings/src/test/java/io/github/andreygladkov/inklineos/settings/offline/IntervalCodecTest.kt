@@ -26,4 +26,26 @@ class IntervalCodecTest {
         assertEquals("", IntervalCodec.encode(emptyList()))
         assertEquals(emptyList(), IntervalCodec.decode(""))
     }
+
+    @Test
+    fun `an interval with its own kind keeps it`() {
+        val partial = lunch.copy(kind = OfflineKind.PARTIAL)
+        val full = night.copy(kind = OfflineKind.FULL)
+
+        assertEquals("13:00-14:00-17-P", IntervalCodec.encode(listOf(partial)))
+        assertEquals(listOf(partial, full, lunch), IntervalCodec.decode(IntervalCodec.encode(listOf(partial, full, lunch))))
+    }
+
+    @Test
+    fun `a named interval keeps its name whatever it is made of`() {
+        val named = night.copy(name = "Сон; без-сети 23:00")
+        val namedPartial = lunch.copy(kind = OfflineKind.PARTIAL, name = "Обед")
+
+        assertEquals(listOf(named, namedPartial, lunch), IntervalCodec.decode(IntervalCodec.encode(listOf(named, namedPartial, lunch))))
+    }
+
+    @Test
+    fun `an unnamed interval is written as before names`() {
+        assertEquals("13:00-14:00-17-P", IntervalCodec.encode(listOf(lunch.copy(kind = OfflineKind.PARTIAL, name = ""))))
+    }
 }

@@ -7,7 +7,12 @@ import android.content.Intent
 import android.content.IntentFilter
 import androidx.core.content.ContextCompat
 import io.github.andreygladkov.ink.eink.StemFit
+import io.github.andreygladkov.inklineos.settings.lockscreen.DaySummaryProvider
 import io.github.andreygladkov.inklineos.settings.offline.AndroidNetwork
+import io.github.andreygladkov.inklineos.settings.offline.AppFirewall
+import io.github.andreygladkov.inklineos.settings.offline.BluetoothSwitch
+import io.github.andreygladkov.inklineos.settings.offline.InkLauncher
+import io.github.andreygladkov.inklineos.settings.offline.LocationSwitch
 import io.github.andreygladkov.inklineos.settings.offline.OfflineController
 import io.github.andreygladkov.inklineos.settings.offline.OfflineStore
 import io.github.andreygladkov.inklineos.settings.offline.ScheduleAlarm
@@ -23,11 +28,20 @@ class SettingsApp : Application() {
     override fun onCreate() {
         super.onCreate()
         StemFit.attach(this)
-        controller = OfflineController(OfflineStore(this), AndroidNetwork(this), ScheduleAlarm(this))
+        controller = OfflineController(
+            OfflineStore(this),
+            AndroidNetwork(this),
+            ScheduleAlarm(this),
+            InkLauncher(this),
+            AppFirewall(this),
+            LocationSwitch(this),
+            BluetoothSwitch(this),
+        )
         val refresher = WidgetRefresher(this, controller)
         controller.addListener(refresher::refresh)
         stateAnnouncer = StateAnnouncer(this, controller)
         controller.addListener { stateAnnouncer.announce() }
+        controller.addListener { DaySummaryProvider.notifyChanged(this) }
         controller.start()
         refresher.start()
         listen(Intent.ACTION_SHUTDOWN) { controller.onShutdown() }
