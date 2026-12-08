@@ -1,0 +1,10 @@
+diff --git a/base.mk b/base.mk
+index 40c3e3b..3c4e5fc 100644
+--- a/base.mk
++++ b/base.mk
+@@ -255,4 +255,4 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/window_extensions.mk)
+ PRODUCT_PRODUCT_PROPERTIES += \
+     persist.settings.large_screen_opt.enabled=true
+ 
+-PRODUCT_EXTRA_VNDK_VERSIONS += 28 29
++PRODUCT_EXTRA_VNDK_VERSIONS += 28 29 30
