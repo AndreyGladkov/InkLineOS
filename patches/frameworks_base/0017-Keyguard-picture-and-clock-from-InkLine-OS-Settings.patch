@@ -1,0 +1,1129 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrei Gladkov <3080207+AndreyGladkov@users.noreply.github.com>
+Date: Fri, 11 Dec 2026 20:35:49 +0300
+Subject: [PATCH 17/17] Keyguard picture and clock from InkLine OS Settings
+
+Change-Id: Ibe3830c86d6e11fd2c1e8c1af2a7b118e5fc7195
+---
+ packages/SystemUI/AndroidManifest.xml         |   3 +
+ .../shared/model/InkLockPictureStateTest.kt   |  92 +++++++++
+ .../DefaultKeyguardBlueprintTest.kt           |   3 +
+ .../res/values/ink_lock_picture_ids.xml       |  19 ++
+ .../android/keyguard/ClockEventController.kt  |  33 ++--
+ .../src/com/android/systemui/doze/DozeUi.java |   4 +
+ .../repository/InkLockPictureRepository.kt    | 174 ++++++++++++++++++
+ .../keyguard/shared/model/InkClockHidden.kt   |  37 ++++
+ .../keyguard/shared/model/InkLockPicture.kt   |  73 ++++++++
+ .../ui/binder/InkLockPictureBinder.kt         | 114 ++++++++++++
+ .../keyguard/ui/view/InkLockPictureView.kt    | 141 ++++++++++++++
+ .../keyguard/ui/view/InkNightCover.kt         |  84 +++++++++
+ .../blueprints/DefaultKeyguardBlueprint.kt    |   3 +
+ .../layout/sections/InkLockPictureSection.kt  | 109 +++++++++++
+ .../KeyguardBlueprintRepositoryKosmos.kt      |   1 +
+ 15 files changed, 871 insertions(+), 19 deletions(-)
+ create mode 100644 packages/SystemUI/multivalentTests/src/com/android/systemui/keyguard/shared/model/InkLockPictureStateTest.kt
+ create mode 100644 packages/SystemUI/res/values/ink_lock_picture_ids.xml
+ create mode 100644 packages/SystemUI/src/com/android/systemui/keyguard/data/repository/InkLockPictureRepository.kt
+ create mode 100644 packages/SystemUI/src/com/android/systemui/keyguard/shared/model/InkClockHidden.kt
+ create mode 100644 packages/SystemUI/src/com/android/systemui/keyguard/shared/model/InkLockPicture.kt
+ create mode 100644 packages/SystemUI/src/com/android/systemui/keyguard/ui/binder/InkLockPictureBinder.kt
+ create mode 100644 packages/SystemUI/src/com/android/systemui/keyguard/ui/view/InkLockPictureView.kt
+ create mode 100644 packages/SystemUI/src/com/android/systemui/keyguard/ui/view/InkNightCover.kt
+ create mode 100644 packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/InkLockPictureSection.kt
+
+diff --git a/packages/SystemUI/AndroidManifest.xml b/packages/SystemUI/AndroidManifest.xml
+index 6b9f89b871d9..965f629911c1 100644
+--- a/packages/SystemUI/AndroidManifest.xml
++++ b/packages/SystemUI/AndroidManifest.xml
+@@ -330,6 +330,9 @@
+     <!-- The day InkLine OS Settings shows on the lock screen -->
+     <uses-permission android:name="io.github.andreygladkov.inklineos.settings.permission.READ_DAY_SUMMARY" />
+ 
++    <!-- The picture InkLine OS Settings draws under the lock screen and AOD -->
++    <uses-permission android:name="io.github.andreygladkov.inklineos.settings.permission.READ_LOCK_SCREEN_PICTURE" />
++
+     <!-- Query advanced protection state -->
+     <uses-permission android:name="android.permission.QUERY_ADVANCED_PROTECTION_MODE" />
+ 
+diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/keyguard/shared/model/InkLockPictureStateTest.kt b/packages/SystemUI/multivalentTests/src/com/android/systemui/keyguard/shared/model/InkLockPictureStateTest.kt
+new file mode 100644
+index 000000000000..e220e0f6ff92
+--- /dev/null
++++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/keyguard/shared/model/InkLockPictureStateTest.kt
+@@ -0,0 +1,92 @@
++/*
++ * Copyright (C) 2026 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.keyguard.shared.model
++
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.junit.runners.JUnit4
++
++@RunWith(JUnit4::class)
++class InkLockPictureStateTest {
++    @Test
++    fun aFirstPictureIsCopied() {
++        assertTrue(InkLockPictureState(TOKEN, clockShown = true).needsImageOver(null))
++    }
++
++    @Test
++    fun aNewPictureReplacesTheCopy() {
++        val cached = InkLockPictureState(TOKEN, clockShown = true)
++        assertTrue(InkLockPictureState(TOKEN + 1, clockShown = true).needsImageOver(cached))
++    }
++
++    @Test
++    fun onlyTheClockChangingKeepsTheCopy() {
++        val cached = InkLockPictureState(TOKEN, clockShown = true)
++        assertFalse(InkLockPictureState(TOKEN, clockShown = false).needsImageOver(cached))
++    }
++
++    @Test
++    fun onlyTheFadeChangingKeepsTheCopy() {
++        val cached = InkLockPictureState(TOKEN, clockShown = true, fadePercent = 50)
++        assertFalse(InkLockPictureState(TOKEN, clockShown = true, fadePercent = 25).needsImageOver(cached))
++    }
++
++    @Test
++    fun theFadeLandsOnAGreyOfThePanel() {
++        assertEquals(0, InkLockPicture.fadeAlpha(0))
++        assertEquals(68, InkLockPicture.fadeAlpha(25))
++        assertEquals(136, InkLockPicture.fadeAlpha(50))
++        assertEquals(187, InkLockPicture.fadeAlpha(75))
++        assertEquals(255, InkLockPicture.fadeAlpha(120))
++    }
++
++    @Test
++    fun withoutAPictureOrTheClockNothingIsFaded() {
++        assertEquals(0, InkLockPicture(bitmap = null, clockShown = true, fadePercent = 75).fadeAlpha)
++    }
++
++    @Test
++    fun noPictureHasNothingToCopy() {
++        val cached = InkLockPictureState(TOKEN, clockShown = true)
++        assertFalse(InkLockPictureState(0L, clockShown = true).needsImageOver(cached))
++    }
++
++    @Test
++    fun theClockSwitchedOffIsCoveredEvenWithoutAPicture() {
++        val paper = InkLockPicture(bitmap = null, clockShown = false)
++        assertTrue(paper.covers)
++        assertTrue(paper.shown)
++        assertFalse(InkLockPicture.DEFAULT.shown)
++    }
++
++    @Test
++    fun clearIsHeldOnlyForAPictureWithNothingOverIt() {
++        assertTrue(InkLockPicture.holdsClear(true, KeyguardState.AOD, shadeExpanded = false))
++        assertTrue(InkLockPicture.holdsClear(true, KeyguardState.LOCKSCREEN, shadeExpanded = false))
++        assertFalse(InkLockPicture.holdsClear(true, KeyguardState.LOCKSCREEN, shadeExpanded = true))
++        assertFalse(InkLockPicture.holdsClear(true, KeyguardState.PRIMARY_BOUNCER, shadeExpanded = false))
++        assertFalse(InkLockPicture.holdsClear(true, KeyguardState.GONE, shadeExpanded = false))
++        assertFalse(InkLockPicture.holdsClear(false, KeyguardState.AOD, shadeExpanded = false))
++    }
++
++    private companion object {
++        const val TOKEN = 1_796_400_000_000L
++    }
++}
+diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprintTest.kt b/packages/SystemUI/multivalentTests/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprintTest.kt
+index 385cbff99fc5..f0728627ae30 100644
+--- a/packages/SystemUI/multivalentTests/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprintTest.kt
++++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprintTest.kt
+@@ -39,6 +39,7 @@ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultShortcutsSec
+ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultStatusBarSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultUdfpsAccessibilityOverlaySection
+ import com.android.systemui.keyguard.ui.view.layout.sections.InkDaySummarySection
++import com.android.systemui.keyguard.ui.view.layout.sections.InkLockPictureSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSliceViewSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.SmartspaceSection
+ import com.android.systemui.util.mockito.whenever
+@@ -73,6 +74,7 @@ class DefaultKeyguardBlueprintTest : SysuiTestCase() {
+     @Mock private lateinit var smartspaceSection: SmartspaceSection
+     @Mock private lateinit var keyguardSliceViewSection: KeyguardSliceViewSection
+     @Mock private lateinit var inkDaySummarySection: InkDaySummarySection
++    @Mock private lateinit var inkLockPictureSection: InkLockPictureSection
+     @Mock
+     private lateinit var udfpsAccessibilityOverlaySection: DefaultUdfpsAccessibilityOverlaySection
+ 
+@@ -97,6 +99,7 @@ class DefaultKeyguardBlueprintTest : SysuiTestCase() {
+                 smartspaceSection,
+                 keyguardSliceViewSection,
+                 inkDaySummarySection,
++                inkLockPictureSection,
+                 udfpsAccessibilityOverlaySection,
+             )
+     }
+diff --git a/packages/SystemUI/res/values/ink_lock_picture_ids.xml b/packages/SystemUI/res/values/ink_lock_picture_ids.xml
+new file mode 100644
+index 000000000000..09485ee95587
+--- /dev/null
++++ b/packages/SystemUI/res/values/ink_lock_picture_ids.xml
+@@ -0,0 +1,19 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++  ~ Copyright (C) 2026 The Android Open Source Project
++  ~
++  ~ Licensed under the Apache License, Version 2.0 (the "License");
++  ~ you may not use this file except in compliance with the License.
++  ~ You may obtain a copy of the License at
++  ~
++  ~      http://www.apache.org/licenses/LICENSE-2.0
++  ~
++  ~ Unless required by applicable law or agreed to in writing, software
++  ~ distributed under the License is distributed on an "AS IS" BASIS,
++  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++  ~ See the License for the specific language governing permissions and
++  ~ limitations under the License.
++  -->
++<resources>
++    <item type="id" name="ink_lock_picture" />
++</resources>
+diff --git a/packages/SystemUI/src/com/android/keyguard/ClockEventController.kt b/packages/SystemUI/src/com/android/keyguard/ClockEventController.kt
+index 75a4b07804c2..ad25e08f025d 100644
+--- a/packages/SystemUI/src/com/android/keyguard/ClockEventController.kt
++++ b/packages/SystemUI/src/com/android/keyguard/ClockEventController.kt
+@@ -22,16 +22,11 @@ import android.content.Context
+ import android.content.Intent
+ import android.content.IntentFilter
+ import android.content.res.Resources
+-import android.graphics.Color
+-import android.graphics.drawable.ColorDrawable
+-import android.graphics.drawable.Drawable
+-import android.graphics.drawable.LayerDrawable
+ import android.icu.util.TimeZone as IcuTimeZone
+ import android.os.Trace
+ import android.provider.Settings.Global.ZEN_MODE_IMPORTANT_INTERRUPTIONS
+ import android.provider.Settings.Global.ZEN_MODE_OFF
+ import android.util.TypedValue
+-import android.view.Gravity
+ import android.view.View
+ import android.view.View.OnAttachStateChangeListener
+ import android.view.ViewGroup
+@@ -41,7 +36,6 @@ import androidx.annotation.VisibleForTesting
+ import androidx.lifecycle.Lifecycle
+ import androidx.lifecycle.repeatOnLifecycle
+ import com.android.app.tracing.coroutines.launchTraced as launch
+-import com.android.internal.R as InternalR
+ import com.android.systemui.broadcast.BroadcastDispatcher
+ import com.android.systemui.customization.clocks.R as clocksR
+ import com.android.systemui.dagger.qualifiers.Background
+@@ -52,10 +46,12 @@ import com.android.systemui.flags.FeatureFlagsClassic
+ import com.android.systemui.flags.Flags.REGION_SAMPLING
+ import com.android.systemui.keyguard.domain.interactor.KeyguardTransitionInteractor
+ import com.android.systemui.keyguard.shared.model.Edge
++import com.android.systemui.keyguard.shared.model.InkClockHidden
+ import com.android.systemui.keyguard.shared.model.KeyguardState.AOD
+ import com.android.systemui.keyguard.shared.model.KeyguardState.DOZING
+ import com.android.systemui.keyguard.shared.model.KeyguardState.LOCKSCREEN
+ import com.android.systemui.keyguard.shared.model.TransitionState
++import com.android.systemui.keyguard.ui.view.InkNightCover
+ import com.android.systemui.keyguard.ui.viewmodel.DozingToLockscreenTransitionViewModel
+ import com.android.systemui.lifecycle.repeatWhenAttached
+ import com.android.systemui.log.core.Logger
+@@ -405,8 +401,7 @@ constructor(
+             }
+ 
+             private fun refreshTime() {
+-                clock?.smallClock?.events?.onTimeTick()
+-                clock?.largeClock?.events?.onTimeTick()
++                if (!InkClockHidden.isHidden()) tickClocks()
+             }
+         }
+ 
+@@ -474,6 +469,7 @@ constructor(
+                 listenForAnyStateToLockscreenTransition(this)
+                 listenForAnyStateToDozingTransition(this)
+                 listenForEinkAodNight(this)
++                listenForInkClockShown(this)
+                 if (com.android.systemui.Flags.newDozingKeyguardStates()) {
+                     listenForDozingToLockscreen(this)
+                 }
+@@ -683,22 +679,21 @@ constructor(
+         return scope.launch {
+             EinkAodNight.active.collect { night ->
+                 clock?.run {
+-                    smallClock.view.foreground = if (night) nightCover() else null
+-                    largeClock.view.foreground = if (night) nightCover() else null
++                    smallClock.view.foreground = if (night) InkNightCover(smallClock.view) else null
++                    largeClock.view.foreground = if (night) InkNightCover(largeClock.view) else null
+                 }
+             }
+         }
+     }
+ 
+-    /** Covers the frozen time on the white always-on display with a moon until the device wakes. */
+-    private fun nightCover(): Drawable {
+-        val moon = context.getDrawable(InternalR.drawable.ic_zen_mode_type_bedtime)!!.mutate()
+-        moon.setTint(Color.BLACK)
+-        val size = (48 * resources.displayMetrics.density).toInt()
+-        return LayerDrawable(arrayOf(ColorDrawable(Color.WHITE), moon)).apply {
+-            setLayerGravity(1, Gravity.CENTER)
+-            setLayerSize(1, size, size)
+-        }
++    /** The clock stopped ticking while InkLine OS Settings had it covered; its time is now stale. */
++    private fun listenForInkClockShown(scope: CoroutineScope): Job {
++        return scope.launch { InkClockHidden.hidden.collect { hidden -> if (!hidden) tickClocks() } }
++    }
++
++    private fun tickClocks() {
++        clock?.smallClock?.events?.onTimeTick()
++        clock?.largeClock?.events?.onTimeTick()
+     }
+ 
+     class TimeListener(val clockFace: ClockFaceController, val executor: DelayableExecutor) {
+diff --git a/packages/SystemUI/src/com/android/systemui/doze/DozeUi.java b/packages/SystemUI/src/com/android/systemui/doze/DozeUi.java
+index 6418ecc957e7..6d6ceba1b014 100644
+--- a/packages/SystemUI/src/com/android/systemui/doze/DozeUi.java
++++ b/packages/SystemUI/src/com/android/systemui/doze/DozeUi.java
+@@ -32,6 +32,7 @@ import com.android.keyguard.EinkKeyguard;
+ import com.android.systemui.dagger.qualifiers.Background;
+ import com.android.systemui.dagger.qualifiers.Main;
+ import com.android.systemui.doze.dagger.DozeScope;
++import com.android.systemui.keyguard.shared.model.InkClockHidden;
+ import com.android.systemui.statusbar.phone.DozeParameters;
+ import com.android.systemui.util.AlarmTimeout;
+ import com.android.systemui.util.concurrency.DelayableExecutor;
+@@ -193,6 +194,9 @@ public class DozeUi implements DozeMachine.Part {
+         if (mTimeTickScheduled) {
+             return;
+         }
++        if (mEink && InkClockHidden.isHidden()) {
++            return;
++        }
+         long time = System.currentTimeMillis();
+         if (mEink && EinkAodSchedule.isNight(time, TimeZone.getDefault())) {
+             enterNight();
+diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/data/repository/InkLockPictureRepository.kt b/packages/SystemUI/src/com/android/systemui/keyguard/data/repository/InkLockPictureRepository.kt
+new file mode 100644
+index 000000000000..1c322796c35f
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/keyguard/data/repository/InkLockPictureRepository.kt
+@@ -0,0 +1,174 @@
++/*
++ * Copyright (C) 2026 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.keyguard.data.repository
++
++import android.content.Context
++import android.database.ContentObserver
++import android.graphics.Bitmap
++import android.graphics.ImageDecoder
++import android.net.Uri
++import android.os.Handler
++import android.util.Log
++import android.view.WindowManager
++import androidx.core.content.edit
++import com.android.systemui.dagger.SysUISingleton
++import com.android.systemui.dagger.qualifiers.Background
++import com.android.systemui.keyguard.shared.model.InkLockPicture
++import com.android.systemui.keyguard.shared.model.InkLockPictureState
++import com.android.systemui.utils.coroutines.flow.conflatedCallbackFlow
++import java.io.File
++import java.io.IOException
++import javax.inject.Inject
++import kotlinx.coroutines.CoroutineDispatcher
++import kotlinx.coroutines.channels.awaitClose
++import kotlinx.coroutines.flow.Flow
++import kotlinx.coroutines.withContext
++
++/**
++ * The picture InkLine OS Settings has chosen for under the lock screen and AOD, and whether the clock
++ * is drawn there. A copy is kept in device-protected storage: InkLine OS Settings is not direct boot
++ * aware, so until the first unlock after a reboot only the copy is there to draw.
++ */
++@SysUISingleton
++class InkLockPictureRepository
++@Inject
++constructor(
++    private val context: Context,
++    @Background private val bgDispatcher: CoroutineDispatcher,
++    @Background private val bgHandler: Handler,
++) {
++    private val storage = context.createDeviceProtectedStorageContext()
++    private val copy = File(storage.filesDir, "ink_lock_picture.png")
++    private val copyState = storage.getSharedPreferences("ink_lock_picture", Context.MODE_PRIVATE)
++    private var decoded: Pair<Long, Bitmap>? = null
++
++    val changes: Flow<Unit> = conflatedCallbackFlow {
++        val observer =
++            object : ContentObserver(bgHandler) {
++                override fun onChange(selfChange: Boolean) {
++                    trySend(Unit)
++                }
++            }
++        context.contentResolver.registerContentObserver(STATE, false, observer)
++        awaitClose { context.contentResolver.unregisterContentObserver(observer) }
++    }
++
++    suspend fun read(): InkLockPicture =
++        withContext(bgDispatcher) {
++            val state = sync() ?: return@withContext InkLockPicture.DEFAULT
++            InkLockPicture(
++                if (state.hasPicture) bitmap(state.token) else null,
++                state.clockShown,
++                state.fadePercent,
++            )
++        }
++
++    private fun sync(): InkLockPictureState? {
++        val copied = copiedState()
++        val provided = providedState() ?: return copied
++        if (provided == copied) return copied
++        try {
++            when {
++                provided.needsImageOver(copied) -> copyImage()
++                !provided.hasPicture -> copy.delete()
++            }
++        } catch (e: IOException) {
++            Log.w(TAG, "Could not copy the lock screen picture", e)
++            return copied
++        } catch (e: SecurityException) {
++            Log.w(TAG, "InkLine OS Settings refused the lock screen picture", e)
++            return copied
++        }
++        copyState.edit {
++            putLong(KEY_TOKEN, provided.token)
++            putBoolean(KEY_CLOCK_SHOWN, provided.clockShown)
++            putInt(KEY_FADE_PERCENT, provided.fadePercent)
++        }
++        return provided
++    }
++
++    private fun providedState(): InkLockPictureState? =
++        try {
++            context.contentResolver.query(STATE, null, null, null, null)?.use { cursor ->
++                if (!cursor.moveToFirst()) return null
++                InkLockPictureState(
++                    token = cursor.getLong(cursor.getColumnIndexOrThrow("token")),
++                    clockShown = cursor.getInt(cursor.getColumnIndexOrThrow("clock_shown")) == 1,
++                    // Builds of InkLine OS Settings before the fade setting have no such column.
++                    fadePercent =
++                        cursor.getColumnIndex("fade_percent").takeIf { it >= 0 }?.let(cursor::getInt)
++                            ?: InkLockPicture.DEFAULT_FADE_PERCENT,
++                )
++            }
++        } catch (e: SecurityException) {
++            // InkLine OS Settings is updated apart from the image: a build that no longer grants
++            // the read must cost the lock screen its picture, not SystemUI.
++            Log.w(TAG, "InkLine OS Settings refused the lock screen picture", e)
++            null
++        }
++
++    private fun copiedState(): InkLockPictureState? =
++        if (copyState.contains(KEY_TOKEN)) {
++            InkLockPictureState(
++                copyState.getLong(KEY_TOKEN, 0L),
++                copyState.getBoolean(KEY_CLOCK_SHOWN, true),
++                copyState.getInt(KEY_FADE_PERCENT, InkLockPicture.DEFAULT_FADE_PERCENT),
++            )
++        } else {
++            null
++        }
++
++    private fun copyImage() {
++        val partial = File(storage.filesDir, "ink_lock_picture.png.tmp")
++        val input = context.contentResolver.openInputStream(IMAGE) ?: throw IOException("No image")
++        input.use { source ->
++            partial.outputStream().use { out ->
++                source.copyTo(out)
++                out.fd.sync()
++            }
++        }
++        if (!partial.renameTo(copy)) throw IOException("Could not replace $copy")
++    }
++
++    private fun bitmap(token: Long): Bitmap? {
++        decoded?.let { (decodedToken, bitmap) -> if (decodedToken == token) return bitmap }
++        val screen = context.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
++        val longSide = maxOf(screen.width(), screen.height())
++        return try {
++            ImageDecoder.decodeBitmap(ImageDecoder.createSource(copy)) { decoder, info, _ ->
++                var sampleSize = 1
++                while (maxOf(info.size.width, info.size.height) / (sampleSize * 2) >= longSide) {
++                    sampleSize *= 2
++                }
++                decoder.setTargetSampleSize(sampleSize)
++            }
++        } catch (e: IOException) {
++            Log.w(TAG, "Could not decode the lock screen picture", e)
++            null
++        }?.also { decoded = token to it }
++    }
++
++    private companion object {
++        const val TAG = "InkLockPicture"
++        const val KEY_TOKEN = "token"
++        const val KEY_CLOCK_SHOWN = "clock_shown"
++        const val KEY_FADE_PERCENT = "fade_percent"
++        // Served by InkLine OS Settings (io.github.andreygladkov.inklineos.settings).
++        val STATE: Uri = Uri.parse("content://io.github.andreygladkov.inklineos.settings.picture/state")
++        val IMAGE: Uri = Uri.parse("content://io.github.andreygladkov.inklineos.settings.picture/image")
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/shared/model/InkClockHidden.kt b/packages/SystemUI/src/com/android/systemui/keyguard/shared/model/InkClockHidden.kt
+new file mode 100644
+index 000000000000..78ea37f1bb58
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/keyguard/shared/model/InkClockHidden.kt
+@@ -0,0 +1,37 @@
++/*
++ * Copyright (C) 2026 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.keyguard.shared.model
++
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.StateFlow
++
++/**
++ * Whether InkLine OS Settings has the lock screen clock switched off. The clock is then covered rather than hidden,
++ * so nothing that only redraws it should tick: on e-ink every tick is a panel update for nothing.
++ */
++object InkClockHidden {
++    private val _hidden = MutableStateFlow(false)
++    @JvmStatic val hidden: StateFlow<Boolean> = _hidden
++
++    @JvmStatic
++    fun isHidden(): Boolean = _hidden.value
++
++    @JvmStatic
++    fun setHidden(hidden: Boolean) {
++        _hidden.value = hidden
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/shared/model/InkLockPicture.kt b/packages/SystemUI/src/com/android/systemui/keyguard/shared/model/InkLockPicture.kt
+new file mode 100644
+index 000000000000..8aa5a6f4ed2e
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/keyguard/shared/model/InkLockPicture.kt
+@@ -0,0 +1,73 @@
++/*
++ * Copyright (C) 2026 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.keyguard.shared.model
++
++import android.graphics.Bitmap
++
++/**
++ * What InkLine OS Settings asks for under the lock screen and AOD: a picture or none, with or without the clock, and
++ * how much of white the picture is faded by under the clock.
++ */
++data class InkLockPicture(val bitmap: Bitmap?, val clockShown: Boolean, val fadePercent: Int = DEFAULT_FADE_PERCENT) {
++    /** Paper or the picture is laid over the clock, its date and the AOD notification icons. */
++    val covers: Boolean
++        get() = !clockShown
++
++    val shown: Boolean
++        get() = bitmap != null || covers
++
++    /** The alpha of the white laid over the picture, 0 where nothing is under the clock. */
++    val fadeAlpha: Int
++        get() = if (bitmap != null && clockShown) fadeAlpha(fadePercent) else 0
++
++    fun holdsClearIn(state: KeyguardState, shadeExpanded: Boolean): Boolean =
++        holdsClear(bitmap != null, state, shadeExpanded)
++
++    companion object {
++        const val DEFAULT_FADE_PERCENT = 50
++        val DEFAULT = InkLockPicture(bitmap = null, clockShown = true)
++        private const val PANEL_GREY_STEP = 17
++        private const val PANEL_GREY_STEPS = 15
++        private val PICTURE_STATES = setOf(KeyguardState.AOD, KeyguardState.DOZING, KeyguardState.LOCKSCREEN)
++
++        /**
++         * Whether the A9 panel should be held in CLEAR, the one mode in which it shows the 16 greys the picture is
++         * dithered to: while nothing but the lock screen or AOD is over the picture.
++         */
++        /**
++         * White over black at this alpha lands on one of the 16 greys of the A9 panel in CLEAR, so the darkest ink of
++         * the faded picture stays a grey the panel shows instead of a dither of two.
++         */
++        fun fadeAlpha(percent: Int): Int =
++            PANEL_GREY_STEP * Math.round(percent.coerceIn(0, 100) * PANEL_GREY_STEPS / 100f)
++
++        fun holdsClear(hasPicture: Boolean, state: KeyguardState, shadeExpanded: Boolean): Boolean =
++            hasPicture && !shadeExpanded && state in PICTURE_STATES
++    }
++}
++
++/** [token] changes with every new picture in InkLine OS Settings and is 0 while there is none. */
++data class InkLockPictureState(
++    val token: Long,
++    val clockShown: Boolean,
++    val fadePercent: Int = InkLockPicture.DEFAULT_FADE_PERCENT,
++) {
++    val hasPicture: Boolean
++        get() = token != 0L
++
++    fun needsImageOver(cached: InkLockPictureState?): Boolean = hasPicture && token != cached?.token
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/binder/InkLockPictureBinder.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/binder/InkLockPictureBinder.kt
+new file mode 100644
+index 000000000000..b34b6c4249cc
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/binder/InkLockPictureBinder.kt
+@@ -0,0 +1,114 @@
++/*
++ * Copyright (C) 2026 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.keyguard.ui.binder
++
++import android.content.Intent
++import android.graphics.drawable.BitmapDrawable
++import android.os.UserHandle
++import android.view.View
++import androidx.core.view.isVisible
++import androidx.lifecycle.Lifecycle
++import androidx.lifecycle.repeatOnLifecycle
++import com.android.app.tracing.coroutines.launchTraced as launch
++import com.android.systemui.broadcast.BroadcastSender
++import com.android.systemui.keyguard.data.repository.InkLockPictureRepository
++import com.android.systemui.keyguard.domain.interactor.KeyguardInteractor
++import com.android.systemui.keyguard.domain.interactor.KeyguardTransitionInteractor
++import com.android.systemui.keyguard.shared.model.InkClockHidden
++import com.android.systemui.keyguard.shared.model.InkLockPicture
++import com.android.systemui.keyguard.ui.view.InkLockPictureView
++import com.android.systemui.lifecycle.repeatWhenAttached
++import com.android.systemui.res.R
++import com.android.systemui.shade.domain.interactor.ShadeInteractor
++import com.android.systemui.utils.coroutines.flow.mapLatestConflated
++import kotlinx.coroutines.DisposableHandle
++import kotlinx.coroutines.flow.SharingStarted
++import kotlinx.coroutines.flow.combine
++import kotlinx.coroutines.flow.distinctUntilChanged
++import kotlinx.coroutines.flow.map
++import kotlinx.coroutines.flow.merge
++import kotlinx.coroutines.flow.shareIn
++
++object InkLockPictureBinder {
++    @JvmStatic
++    fun bind(
++        view: InkLockPictureView,
++        keyguardInteractor: KeyguardInteractor,
++        transitionInteractor: KeyguardTransitionInteractor,
++        shadeInteractor: ShadeInteractor,
++        repository: InkLockPictureRepository,
++        broadcastSender: BroadcastSender,
++    ): DisposableHandle =
++        view.repeatWhenAttached {
++            repeatOnLifecycle(Lifecycle.State.CREATED) {
++                // The first unlock after a reboot is when InkLine OS Settings can first be
++                // asked, so every lock and unlock asks again.
++                val pictures =
++                    merge(repository.changes, keyguardInteractor.isKeyguardShowing.map {})
++                        .mapLatestConflated { repository.read() }
++                        .shareIn(this, SharingStarted.Eagerly, replay = 1)
++                launch { pictures.collect { show(view, it) } }
++                launch {
++                    combine(
++                            pictures,
++                            transitionInteractor.finishedKeyguardState,
++                            shadeInteractor.isAnyExpanded,
++                        ) { picture, state, shadeExpanded ->
++                            picture.holdsClearIn(state, shadeExpanded)
++                        }
++                        .distinctUntilChanged()
++                        .collect { holdClear(broadcastSender, it) }
++                }
++            }
++        }
++
++    private fun show(view: InkLockPictureView, picture: InkLockPicture) {
++        if ((view.drawable as? BitmapDrawable)?.bitmap !== picture.bitmap) {
++            view.setImageBitmap(picture.bitmap)
++        }
++        view.isVisible = picture.shown
++        // Hiding the clock instead would fight KeyguardClockViewBinder, which owns its visibility,
++        // so the picture, or bare paper, is raised over everything in the root but the day summary.
++        view.translationZ = if (picture.covers) COVER_Z else 0f
++        (view.parent as? View)?.findViewById<View>(R.id.ink_day_summary)?.translationZ =
++            if (picture.covers) COVER_Z + 1 else 0f
++        view.setDecor(fadeAlpha = picture.fadeAlpha, carded = picture.bitmap != null)
++        InkClockHidden.setHidden(picture.covers)
++    }
++
++    /**
++     * A9 Service switches the panel mode, and only while its "Allow Control via Broadcasts" is on. A
++     * restore with no mode held does nothing there, so the first one, sent before anything is held,
++     * only clears a hold left by a SystemUI that died holding it.
++     */
++    private fun holdClear(broadcastSender: BroadcastSender, held: Boolean) {
++        val intent =
++            if (held) Intent(ACTION_HOLD_MODE).putExtra(EXTRA_MODE, MODE_CLEAR)
++            else Intent(ACTION_RESTORE_MODE)
++        broadcastSender.sendBroadcastAsUser(
++            intent.setPackage(A9_SERVICE).addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
++            UserHandle.CURRENT,
++        )
++    }
++
++    private const val COVER_Z = 10f
++    private const val A9_SERVICE = "com.lmqr.ha9_comp_service"
++    private const val ACTION_HOLD_MODE = "EINK_REFRESH_TEMPORARY"
++    private const val ACTION_RESTORE_MODE = "EINK_REFRESH_RESTORE"
++    private const val EXTRA_MODE = "mode"
++    private const val MODE_CLEAR = "CLEAR"
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/InkLockPictureView.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/InkLockPictureView.kt
+new file mode 100644
+index 000000000000..8a561587c3e1
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/InkLockPictureView.kt
+@@ -0,0 +1,141 @@
++/*
++ * Copyright (C) 2026 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++
++package com.android.systemui.keyguard.ui.view
++
++import android.content.Context
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.Paint
++import android.graphics.RectF
++import android.view.View
++import android.view.ViewGroup
++import android.view.ViewTreeObserver
++import android.widget.ImageView
++import android.widget.TextView
++import com.android.keyguard.EinkKeyguard
++import com.android.systemui.res.R
++
++/**
++ * The lock screen picture. While the clock is shown it is faded with white so that its darkest ink is a grey, which
++ * leaves the black clock readable over any picture. The day summary gets a white card framed as the notifications are,
++ * a layer of its own over the picture; the summary moves between AOD and the lock screen without telling anyone, so
++ * the card is measured from it before every frame.
++ */
++class InkLockPictureView(context: Context) : ImageView(context) {
++    private var fadeAlpha = 0
++    private var carded = false
++    private var card: RectF? = null
++    private val density = resources.displayMetrics.density
++    private val radius = resources.getDimension(R.dimen.notification_corner_radius)
++    private val fade = Paint()
++    private val cardFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
++    private val cardEdge =
++        Paint(Paint.ANTI_ALIAS_FLAG).apply {
++            style = Paint.Style.STROKE
++            color = Color.BLACK
++            strokeWidth = EinkKeyguard.strokeWidth(context).toFloat()
++        }
++    private val origin = IntArray(2)
++    private val location = IntArray(2)
++    private val follow =
++        ViewTreeObserver.OnPreDrawListener {
++            measureCard()
++            true
++        }
++
++    fun setDecor(fadeAlpha: Int, carded: Boolean) {
++        if (this.fadeAlpha != fadeAlpha) invalidate()
++        this.fadeAlpha = fadeAlpha
++        fade.color = Color.argb(fadeAlpha, 255, 255, 255)
++        this.carded = carded
++        measureCard()
++    }
++
++    override fun onAttachedToWindow() {
++        super.onAttachedToWindow()
++        viewTreeObserver.addOnPreDrawListener(follow)
++    }
++
++    override fun onDetachedFromWindow() {
++        viewTreeObserver.removeOnPreDrawListener(follow)
++        super.onDetachedFromWindow()
++    }
++
++    override fun onDraw(canvas: Canvas) {
++        super.onDraw(canvas)
++        if (fadeAlpha > 0) canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), fade)
++        card?.let {
++            canvas.drawRoundRect(it, radius, radius, cardFill)
++            val inset = cardEdge.strokeWidth / 2
++            canvas.drawRoundRect(RectF(it).apply { inset(inset, inset) }, radius, radius, cardEdge)
++        }
++    }
++
++    private fun measureCard() {
++        val summary = (parent as? ViewGroup)?.findViewById<View>(R.id.ink_day_summary)
++        val next =
++            if (!carded || summary == null) null
++            else {
++                getLocationInWindow(origin)
++                content(summary)?.apply { inset(-px(CARD_PAD_H_DP), -px(CARD_PAD_V_DP)) }
++            }
++        if (next != card) {
++            card = next
++            invalidate()
++        }
++    }
++
++    /** The views that actually show something, rather than the summary's own padded bounds. */
++    private fun content(view: View): RectF? {
++        if (!view.isShown || view.width == 0 || view.height == 0 || opacity(view) == 0f) return null
++        if (view is ViewGroup) {
++            return (0 until view.childCount)
++                .mapNotNull { content(view.getChildAt(it)) }
++                .reduceOrNull { all, child -> all.apply { union(child) } }
++        }
++        view.getLocationInWindow(location)
++        val left = (location[0] - origin[0]).toFloat()
++        val top = (location[1] - origin[1]).toFloat()
++        val right = left + ((view as? TextView)?.let(::inkedWidth) ?: view.width.toFloat())
++        return RectF(left, top, right, top + view.height)
++    }
++
++    /** A text view may be wider than its text. */
++    private fun inkedWidth(text: TextView): Float? {
++        val layout = text.layout ?: return null
++        if (layout.lineCount == 0 || text.compoundDrawablesRelative[2] != null) return null
++        return text.totalPaddingLeft + (0 until layout.lineCount).maxOf { layout.getLineRight(it) }
++    }
++
++    private fun opacity(view: View): Float {
++        var alpha = view.alpha
++        var parent = view.parent
++        while (parent is View && parent !== this.parent) {
++            alpha *= parent.alpha
++            parent = parent.parent
++        }
++        return alpha
++    }
++
++    private fun px(dp: Float) = dp * density
++
++    private companion object {
++        const val CARD_PAD_H_DP = 12f
++        const val CARD_PAD_V_DP = 8f
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/InkNightCover.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/InkNightCover.kt
+new file mode 100644
+index 000000000000..1b8769467fb0
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/InkNightCover.kt
+@@ -0,0 +1,84 @@
++/*
++ * Copyright (C) 2026 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.keyguard.ui.view
++
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.ColorFilter
++import android.graphics.Matrix
++import android.graphics.Paint
++import android.graphics.PixelFormat
++import android.graphics.drawable.Drawable
++import android.view.View
++import com.android.internal.R as InternalR
++import com.android.systemui.res.R
++import kotlin.math.roundToInt
++
++/**
++ * Hides the frozen time of [clock] on the always-on display at night under a moon. The lock screen picture
++ * under the clock is drawn again over it, so the clock gives way to the picture rather than to a white box;
++ * without a picture it gives way to white paper.
++ */
++class InkNightCover(private val clock: View) : Drawable() {
++    private val moon =
++        clock.context.getDrawable(InternalR.drawable.ic_zen_mode_type_bedtime)!!.mutate().apply {
++            setTint(Color.BLACK)
++        }
++    private val moonSize = (MOON_DP * clock.resources.displayMetrics.density).roundToInt()
++    private val paper = Paint().apply { color = Color.WHITE }
++    private val clockToWindow = Matrix()
++    private val pictureToWindow = Matrix()
++
++    override fun draw(canvas: Canvas) {
++        val picture = clock.rootView.findViewById<InkLockPictureView>(R.id.ink_lock_picture)
++        canvas.save()
++        canvas.clipRect(bounds)
++        canvas.drawRect(bounds, paper)
++        if (picture != null && picture.isShown) {
++            canvas.concat(pictureToClock(picture))
++            picture.draw(canvas)
++        }
++        canvas.restore()
++        val left = bounds.centerX() - moonSize / 2
++        val top = bounds.centerY() - moonSize / 2
++        moon.setBounds(left, top, left + moonSize, top + moonSize)
++        moon.draw(canvas)
++    }
++
++    /** The clock may be moved or scaled by its transitions, so offsets alone would misplace the picture. */
++    private fun pictureToClock(picture: View): Matrix {
++        clockToWindow.reset()
++        clock.transformMatrixToGlobal(clockToWindow)
++        pictureToWindow.reset()
++        picture.transformMatrixToGlobal(pictureToWindow)
++        return Matrix().apply {
++            clockToWindow.invert(this)
++            preConcat(pictureToWindow)
++        }
++    }
++
++    override fun setAlpha(alpha: Int) = Unit
++
++    override fun setColorFilter(colorFilter: ColorFilter?) = Unit
++
++    @Deprecated("Deprecated in Java")
++    override fun getOpacity() = PixelFormat.OPAQUE
++
++    private companion object {
++        const val MOON_DP = 48f
++    }
++}
+diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt
+index 464ee99fa120..e855baa085fd 100644
+--- a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt
++++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/blueprints/DefaultKeyguardBlueprint.kt
+@@ -33,6 +33,7 @@ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultShortcutsSec
+ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultStatusBarSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultUdfpsAccessibilityOverlaySection
+ import com.android.systemui.keyguard.ui.view.layout.sections.InkDaySummarySection
++import com.android.systemui.keyguard.ui.view.layout.sections.InkLockPictureSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSectionsModule.Companion.KEYGUARD_AMBIENT_INDICATION_AREA_SECTION
+ import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSliceViewSection
+ import com.android.systemui.keyguard.ui.view.layout.sections.SmartspaceSection
+@@ -67,12 +68,14 @@ constructor(
+     smartspaceSection: SmartspaceSection,
+     keyguardSliceViewSection: KeyguardSliceViewSection,
+     inkDaySummarySection: InkDaySummarySection,
++    inkLockPictureSection: InkLockPictureSection,
+     udfpsAccessibilityOverlaySection: DefaultUdfpsAccessibilityOverlaySection,
+ ) : KeyguardBlueprint {
+     override val id: String = DEFAULT
+ 
+     override val sections =
+         listOfNotNull(
++            inkLockPictureSection,
+             accessibilityActionsSection,
+             defaultIndicationAreaSection,
+             defaultShortcutsSection,
+diff --git a/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/InkLockPictureSection.kt b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/InkLockPictureSection.kt
+new file mode 100644
+index 000000000000..ce6191ff5f19
+--- /dev/null
++++ b/packages/SystemUI/src/com/android/systemui/keyguard/ui/view/layout/sections/InkLockPictureSection.kt
+@@ -0,0 +1,109 @@
++/*
++ * Copyright (C) 2026 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.systemui.keyguard.ui.view.layout.sections
++
++import android.content.Context
++import android.graphics.Color
++import android.view.View
++import android.widget.ImageView
++import androidx.constraintlayout.widget.ConstraintLayout
++import androidx.constraintlayout.widget.ConstraintSet
++import com.android.keyguard.EinkKeyguard
++import com.android.systemui.broadcast.BroadcastSender
++import com.android.systemui.keyguard.data.repository.InkLockPictureRepository
++import com.android.systemui.keyguard.domain.interactor.KeyguardInteractor
++import com.android.systemui.keyguard.domain.interactor.KeyguardTransitionInteractor
++import com.android.systemui.keyguard.shared.model.KeyguardSection
++import com.android.systemui.keyguard.ui.binder.InkLockPictureBinder
++import com.android.systemui.keyguard.ui.view.InkLockPictureView
++import com.android.systemui.res.R
++import com.android.systemui.shade.domain.interactor.ShadeInteractor
++import javax.inject.Inject
++import kotlinx.coroutines.DisposableHandle
++
++/**
++ * The picture from InkLine OS Settings under everything else on the lock screen and AOD, or the
++ * paper laid over the clock when InkLine OS Settings has it switched off.
++ */
++class InkLockPictureSection
++@Inject
++constructor(
++    private val context: Context,
++    private val keyguardInteractor: KeyguardInteractor,
++    private val transitionInteractor: KeyguardTransitionInteractor,
++    private val shadeInteractor: ShadeInteractor,
++    private val repository: InkLockPictureRepository,
++    private val broadcastSender: BroadcastSender,
++) : KeyguardSection() {
++    private var disposableHandle: DisposableHandle? = null
++
++    override fun addViews(constraintLayout: ConstraintLayout) {
++        if (!EinkKeyguard.isEnabled(context)) return
++        val view =
++            InkLockPictureView(context).apply {
++                id = ID
++                // InkLine OS Settings makes the picture the size of the screen and dithers it pixel
++                // by pixel, which any scaling would blur back into greys the panel lacks.
++                scaleType = ImageView.ScaleType.CENTER
++                setBackgroundColor(Color.WHITE)
++                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
++                visibility = View.GONE
++            }
++        // The blueprint's order sets the z-order only on the first build: a rebuilt section is
++        // appended on top, which would put the picture over the clock.
++        constraintLayout.addView(view, 0)
++    }
++
++    override fun bindData(constraintLayout: ConstraintLayout) {
++        val view = constraintLayout.findViewById<InkLockPictureView>(ID) ?: return
++        disposableHandle?.dispose()
++        disposableHandle =
++            InkLockPictureBinder.bind(
++                view,
++                keyguardInteractor,
++                transitionInteractor,
++                shadeInteractor,
++                repository,
++                broadcastSender,
++            )
++    }
++
++    override fun applyConstraints(constraintSet: ConstraintSet) {
++        if (!EinkKeyguard.isEnabled(context)) return
++        constraintSet.apply {
++            constrainWidth(ID, ConstraintSet.MATCH_CONSTRAINT)
++            constrainHeight(ID, ConstraintSet.MATCH_CONSTRAINT)
++            connect(ID, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
++            connect(ID, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
++            connect(ID, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP)
++            connect(ID, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM)
++            // The view hides itself while InkLine OS Settings has nothing for it; a constraint set
++            // cloned in the meantime would otherwise put that visibility back.
++            setVisibilityMode(ID, ConstraintSet.VISIBILITY_MODE_IGNORE)
++        }
++    }
++
++    override fun removeViews(constraintLayout: ConstraintLayout) {
++        disposableHandle?.dispose()
++        disposableHandle = null
++        constraintLayout.removeView(ID)
++    }
++
++    private companion object {
++        val ID = R.id.ink_lock_picture
++    }
++}
+diff --git a/packages/SystemUI/tests/utils/src/com/android/systemui/keyguard/data/repository/KeyguardBlueprintRepositoryKosmos.kt b/packages/SystemUI/tests/utils/src/com/android/systemui/keyguard/data/repository/KeyguardBlueprintRepositoryKosmos.kt
+index f77f0dfccf3f..49cccacbe7d9 100644
+--- a/packages/SystemUI/tests/utils/src/com/android/systemui/keyguard/data/repository/KeyguardBlueprintRepositoryKosmos.kt
++++ b/packages/SystemUI/tests/utils/src/com/android/systemui/keyguard/data/repository/KeyguardBlueprintRepositoryKosmos.kt
+@@ -83,6 +83,7 @@ val Kosmos.defaultKeyguardBlueprint by
+             smartspaceSection = keyguardSmartspaceSection,
+             keyguardSliceViewSection = mock(),
+             inkDaySummarySection = mock(),
++            inkLockPictureSection = mock(),
+             udfpsAccessibilityOverlaySection = mock(),
+             accessibilityActionsSection = mock(),
+         )
+-- 
+2.53.0
+
