@@ -16,15 +16,15 @@ class OfflineStore(context: Context) {
 
     var state: OfflineState
         get() = OfflineState(
-            on = prefs.getBoolean(KEY_ON, false),
-            kind = kind(prefs.getString(KEY_KIND, null)) ?: OfflineKind.FULL,
+            // Builds with a partial mode stored its kind; that mode left the network on, so it reads as off.
+            on = prefs.getBoolean(KEY_ON, false) && prefs.getString(KEY_KIND, null) != PARTIAL,
             leavesAt = prefs.getString(KEY_LEAVES_AT, null)?.let(LocalDateTime::parse),
             scheduleSkippedUntil = prefs.getString(KEY_SKIPPED_UNTIL, null)?.let(LocalDateTime::parse),
         )
         set(value) {
             prefs.edit {
                 putBoolean(KEY_ON, value.on)
-                putString(KEY_KIND, value.kind.name)
+                remove(KEY_KIND)
                 putString(KEY_LEAVES_AT, value.leavesAt?.toString())
                 putString(KEY_SKIPPED_UNTIL, value.scheduleSkippedUntil?.toString())
             }
@@ -38,13 +38,12 @@ class OfflineStore(context: Context) {
 
     var settings: OfflineSettings
         get() = OfflineSettings(
-            kind = kind(prefs.getString(KEY_SETTINGS_KIND, null)) ?: OfflineKind.FULL,
             turnsOffLocation = prefs.getBoolean(KEY_TURNS_OFF_LOCATION, false),
             turnsOffBluetooth = prefs.getBoolean(KEY_TURNS_OFF_BLUETOOTH, false),
         )
         set(value) {
             prefs.edit {
-                putString(KEY_SETTINGS_KIND, value.kind.name)
+                remove(KEY_SETTINGS_KIND)
                 putBoolean(KEY_TURNS_OFF_LOCATION, value.turnsOffLocation)
                 putBoolean(KEY_TURNS_OFF_BLUETOOTH, value.turnsOffBluetooth)
             }
@@ -75,13 +74,12 @@ class OfflineStore(context: Context) {
         }
     }
 
-    private fun kind(name: String?): OfflineKind? = OfflineKind.entries.firstOrNull { it.name == name }
-
     private companion object {
         const val FILE = "offline"
         const val KEY_ON = "on"
         const val KEY_KIND = "kind"
         const val KEY_SETTINGS_KIND = "settings_kind"
+        const val PARTIAL = "PARTIAL"
         const val KEY_TURNS_OFF_LOCATION = "turns_off_location"
         const val KEY_TURNS_OFF_BLUETOOTH = "turns_off_bluetooth"
         const val KEY_LEAVES_AT = "leaves_at"
@@ -96,27 +94,23 @@ class OfflineStore(context: Context) {
 }
 
 data class OfflineSettings(
-    val kind: OfflineKind = OfflineKind.FULL,
     val turnsOffLocation: Boolean = false,
     val turnsOffBluetooth: Boolean = false,
 )
 
 /**
- * An interval that follows the mode's kind is written without a fourth field, as all were before kinds, and an
- * unnamed one without a fifth, as all were before names. A name is kept in Base64, whose alphabet has neither
- * separator, so it may hold any text.
+ * The fourth field held the kind of an interval while there was a partial mode: it is read past and written
+ * empty, so names stay the fifth field. An unnamed interval is written without either, as all were before names.
+ * A name is kept in Base64, whose alphabet has neither separator, so it may hold any text.
  */
 object IntervalCodec {
-    private val kindCodes = mapOf(OfflineKind.FULL to "F", OfflineKind.PARTIAL to "P")
-
     fun encode(intervals: List<OfflineInterval>): String = intervals.joinToString(";") { interval ->
-        val kind = interval.kind?.let(kindCodes::getValue)
         val name = interval.name.takeIf { it.isNotEmpty() }?.let { Base64.getEncoder().encodeToString(it.toByteArray()) }
         listOfNotNull(
             interval.start.toString(),
             interval.end.toString(),
             interval.days.sorted().joinToString("") { it.value.toString() },
-            kind ?: name?.let { "" },
+            name?.let { "" },
             name,
         ).joinToString("-")
     }
@@ -128,7 +122,6 @@ object IntervalCodec {
             LocalTime.parse(start),
             LocalTime.parse(end),
             days.map { DayOfWeek.of(it.digitToInt()) }.toSet(),
-            fields.getOrNull(3)?.takeIf { it.isNotEmpty() }?.let { code -> kindCodes.entries.first { it.value == code }.key },
             fields.getOrNull(4)?.let { String(Base64.getDecoder().decode(it)) }.orEmpty(),
         )
     }

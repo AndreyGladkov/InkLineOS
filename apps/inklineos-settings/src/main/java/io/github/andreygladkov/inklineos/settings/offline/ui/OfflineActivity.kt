@@ -21,8 +21,6 @@ import io.github.andreygladkov.ink.ui.InkWindow
 import io.github.andreygladkov.ink.ui.addSection
 import io.github.andreygladkov.inklineos.settings.R
 import io.github.andreygladkov.inklineos.settings.offline.OfflineInterval
-import io.github.andreygladkov.inklineos.settings.offline.OfflineKind
-import io.github.andreygladkov.inklineos.settings.offline.PartialAvailability
 import io.github.andreygladkov.inklineos.settings.offline.offlineController
 import io.github.andreygladkov.inklineos.settings.offline.widget.ResourceWords
 import io.github.andreygladkov.inklineos.settings.ui.SwitchRow
@@ -38,7 +36,6 @@ class OfflineActivity : Activity() {
     private lateinit var status: SwitchRow
     private lateinit var details: InkTextView
     private lateinit var intervals: LinearLayout
-    private lateinit var kind: KindChoice
     private lateinit var location: SwitchRow
     private lateinit var bluetooth: SwitchRow
 
@@ -80,11 +77,6 @@ class OfflineActivity : Activity() {
         details = InkTextView(this@OfflineActivity)
         addView(details, wide())
         addSection(getString(R.string.mode_settings))
-        kind = KindChoice(this@OfflineActivity, listOf(OfflineKind.FULL, OfflineKind.PARTIAL)) { picked ->
-            controller.settings = controller.settings.copy(kind = picked ?: OfflineKind.FULL)
-        }
-        addView(kind.row, wide().apply { topMargin = dp(GAP_DP) })
-        addView(kind.note, wide())
         location = SwitchRow(this@OfflineActivity).apply {
             setOnClickListener { controller.settings = controller.settings.copy(turnsOffLocation = !controller.settings.turnsOffLocation) }
         }
@@ -120,9 +112,6 @@ class OfflineActivity : Activity() {
 
     private fun showSettings() {
         val settings = controller.settings
-        val partial = controller.partialAvailability
-        val shownKind = if (partial == PartialAvailability.AVAILABLE) settings.kind else OfflineKind.FULL
-        kind.show(shownKind, partial, getString(if (shownKind == OfflineKind.FULL) R.string.kind_full_summary else R.string.kind_partial_summary))
         location.text = location.headedLines(getString(R.string.turns_off_location), getString(R.string.turned_back_on_summary))
         location.isChecked = settings.turnsOffLocation
         bluetooth.text = bluetooth.headedLines(getString(R.string.turns_off_bluetooth), getString(R.string.turned_back_on_summary))
@@ -161,14 +150,11 @@ class OfflineActivity : Activity() {
                 isBordered = false
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
                 val range = getString(R.string.interval_range, time.format(interval.start), time.format(interval.end))
-                val timing = interval.kind?.let { "$range · ${getString(kindLabel(it))}" } ?: range
-                text = if (interval.name.isEmpty()) headedLines(timing, days.days(interval.days)) else headedLines(interval.name, "$timing · ${days.days(interval.days)}")
+                text = if (interval.name.isEmpty()) headedLines(range, days.days(interval.days)) else headedLines(interval.name, "$range · ${days.days(interval.days)}")
                 setOnClickListener { startActivity(IntervalEditActivity.edit(this@OfflineActivity, index)) }
             }, flushRowParams(this))
         }
     }
-
-    private fun kindLabel(kind: OfflineKind) = if (kind == OfflineKind.FULL) R.string.kind_full else R.string.kind_partial
 
     private fun InkTextView.setTextIfChanged(value: String) {
         if (text.toString() != value) text = value
@@ -186,5 +172,12 @@ class OfflineActivity : Activity() {
         private const val REQUEST_BLUETOOTH = 1
 
         fun fromSettings(context: Context): Intent = Intent(context, OfflineActivity::class.java).putExtra(EXTRA_FROM_SETTINGS, true)
+
+        // The launcher's own intent: the system then brings the screen's task forward instead of stacking another
+        // screen on it, which it does for any intent that differs from the one the task was started with.
+        fun standalone(context: Context): Intent = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
+            .setClass(context, OfflineActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
     }
 }

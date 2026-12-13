@@ -9,9 +9,7 @@ import androidx.core.content.ContextCompat
 import io.github.andreygladkov.ink.eink.StemFit
 import io.github.andreygladkov.inklineos.settings.lockscreen.DaySummaryProvider
 import io.github.andreygladkov.inklineos.settings.offline.AndroidNetwork
-import io.github.andreygladkov.inklineos.settings.offline.AppFirewall
 import io.github.andreygladkov.inklineos.settings.offline.BluetoothSwitch
-import io.github.andreygladkov.inklineos.settings.offline.InkLauncher
 import io.github.andreygladkov.inklineos.settings.offline.LocationSwitch
 import io.github.andreygladkov.inklineos.settings.offline.OfflineController
 import io.github.andreygladkov.inklineos.settings.offline.OfflineStore
@@ -32,8 +30,6 @@ class SettingsApp : Application() {
             OfflineStore(this),
             AndroidNetwork(this),
             ScheduleAlarm(this),
-            InkLauncher(this),
-            AppFirewall(this),
             LocationSwitch(this),
             BluetoothSwitch(this),
         )

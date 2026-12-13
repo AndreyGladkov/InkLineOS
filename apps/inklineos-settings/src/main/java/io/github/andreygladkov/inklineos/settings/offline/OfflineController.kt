@@ -11,15 +11,12 @@ class OfflineController(
     private val store: OfflineStore,
     private val network: AndroidNetwork,
     private val alarm: ScheduleAlarm,
-    private val launcher: InkLauncher,
-    private val firewall: AppFirewall,
     location: LocationSwitch,
     bluetooth: BluetoothSwitch,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) {
     private var switches = network.switches
     private val listeners = mutableListOf<() -> Unit>()
-    private var cutOff: Set<Int>? = null
     private val location = OfflineSwitch(location::set)
     private val bluetooth = OfflineSwitch(bluetooth::set)
 
@@ -36,16 +33,8 @@ class OfflineController(
             onScheduleTick()
         }
 
-    val partialAvailability: PartialAvailability
-        get() = when {
-            !firewall.isAvailable -> PartialAvailability.UNSUPPORTED
-            !launcher.isHome -> PartialAvailability.NEEDS_INK_LAUNCHER
-            else -> PartialAvailability.AVAILABLE
-        }
-
     fun start() {
         network.listen(::onNetworkChanged)
-        if (firewall.isAvailable) launcher.listen(::onScheduleTick)
         recordOnline()
         onScheduleTick()
     }
@@ -78,7 +67,6 @@ class OfflineController(
         return WidgetContent(
             today = today(),
             modeOn = state.on,
-            partial = state.on && state.kind == OfflineKind.PARTIAL,
             online = switches.online,
             leavesAt = state.leavesAt,
             onlineToday = store.onlineToday(today()).total(Instant.now(clock), clock.zone),
@@ -132,31 +120,15 @@ class OfflineController(
 
     private fun changed() {
         recordModeOn()
-        restrict(store.state)
+        location.follow(store.state.on && store.settings.turnsOffLocation)
+        bluetooth.follow(store.state.on && store.settings.turnsOffBluetooth)
         alarm.set(mode().nextTick(store.state, now()), clock.zone)
         listeners.toList().forEach { it() }
     }
 
-    /**
-     * Derived from the state rather than sent with transitions, so a changed list of drifting apps or
-     * location and Bluetooth settings reach a running mode too.
-     */
-    private fun restrict(state: OfflineState) {
-        val apps = if (state.on && state.kind == OfflineKind.PARTIAL) launcher.driftingUids() else emptySet()
-        if (apps != cutOff) firewall.cutOff(apps)
-        cutOff = apps
-        location.follow(state.on && store.settings.turnsOffLocation)
-        bluetooth.follow(state.on && store.settings.turnsOffBluetooth)
-    }
+    private fun mode() = OfflineMode(schedule())
 
-    private fun mode(): OfflineMode {
-        val available = partialAvailability == PartialAvailability.AVAILABLE
-        return OfflineMode(schedule(available), defaultKind(available), available)
-    }
-
-    private fun schedule(available: Boolean = partialAvailability == PartialAvailability.AVAILABLE) = Schedule(store.intervals, defaultKind(available), available)
-
-    private fun defaultKind(available: Boolean) = if (available) store.settings.kind else OfflineKind.FULL
+    private fun schedule() = Schedule(store.intervals)
 
     private fun now(): LocalDateTime = LocalDateTime.now(clock)
 

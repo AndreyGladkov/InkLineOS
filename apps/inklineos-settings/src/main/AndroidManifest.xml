@@ -12,6 +12,10 @@
     <permission
         android:name="io.github.andreygladkov.inklineos.settings.permission.READ_DAY_SUMMARY"
         android:protectionLevel="signature|privileged" />
+    <!-- SystemUI reads the picture it draws under the lock screen and AOD. -->
+    <permission
+        android:name="io.github.andreygladkov.inklineos.settings.permission.READ_LOCK_SCREEN_PICTURE"
+        android:protectionLevel="signature|privileged" />
 
     <uses-feature
         android:name="android.hardware.telephony"
@@ -32,20 +36,17 @@
         android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
     <uses-permission
-        android:name="android.permission.OBSERVE_ROLE_HOLDERS"
-        tools:ignore="ProtectedPermissions" />
-    <uses-permission
         android:name="android.permission.WRITE_DEVICE_CONFIG"
         tools:ignore="ProtectedPermissions" />
-    <!-- The drifting apps can be any installed app, and their uids are what the firewall takes. -->
-    <uses-permission
-        android:name="android.permission.QUERY_ALL_PACKAGES"
-        tools:ignore="QueryAllPackagesPermission" />
     <uses-permission android:name="io.github.andreygladkov.inklauncher.permission.READ_DRIFTING_APPS" />
     <!-- Unlocks are counted from the keyguard events of the usage stats. -->
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
+
+    <queries>
+        <package android:name="io.github.andreygladkov.inklauncher" />
+    </queries>
 
     <application
         android:name=".SettingsApp"
@@ -87,7 +88,6 @@
             android:exported="true"
             android:icon="@mipmap/ic_offline"
             android:label="@string/offline"
-            android:launchMode="singleTask"
             android:screenOrientation="portrait">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -102,6 +102,21 @@
 
         <activity
             android:name=".backlight.BacklightActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".lockscreen.LockScreenActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".lockscreen.PictureChoiceActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <activity
+            android:name=".navigation.HandleHoldActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
 
@@ -133,6 +148,12 @@
             android:authorities="io.github.andreygladkov.inklineos.settings.day"
             android:exported="true"
             android:readPermission="io.github.andreygladkov.inklineos.settings.permission.READ_DAY_SUMMARY" />
+
+        <provider
+            android:name=".lockscreen.LockScreenPictureProvider"
+            android:authorities="io.github.andreygladkov.inklineos.settings.picture"
+            android:exported="true"
+            android:readPermission="io.github.andreygladkov.inklineos.settings.permission.READ_LOCK_SCREEN_PICTURE" />
 
         <receiver
             android:name=".offline.TickReceiver"

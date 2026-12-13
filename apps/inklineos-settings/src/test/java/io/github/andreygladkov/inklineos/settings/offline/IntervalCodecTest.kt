@@ -4,6 +4,7 @@ import java.time.DayOfWeek
 import java.time.DayOfWeek.MONDAY
 import java.time.DayOfWeek.SUNDAY
 import java.time.LocalTime
+import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -28,24 +29,17 @@ class IntervalCodecTest {
     }
 
     @Test
-    fun `an interval with its own kind keeps it`() {
-        val partial = lunch.copy(kind = OfflineKind.PARTIAL)
-        val full = night.copy(kind = OfflineKind.FULL)
-
-        assertEquals("13:00-14:00-17-P", IntervalCodec.encode(listOf(partial)))
-        assertEquals(listOf(partial, full, lunch), IntervalCodec.decode(IntervalCodec.encode(listOf(partial, full, lunch))))
-    }
-
-    @Test
     fun `a named interval keeps its name whatever it is made of`() {
         val named = night.copy(name = "Сон; без-сети 23:00")
-        val namedPartial = lunch.copy(kind = OfflineKind.PARTIAL, name = "Обед")
 
-        assertEquals(listOf(named, namedPartial, lunch), IntervalCodec.decode(IntervalCodec.encode(listOf(named, namedPartial, lunch))))
+        assertEquals(listOf(named, lunch), IntervalCodec.decode(IntervalCodec.encode(listOf(named, lunch))))
     }
 
     @Test
-    fun `an unnamed interval is written as before names`() {
-        assertEquals("13:00-14:00-17-P", IntervalCodec.encode(listOf(lunch.copy(kind = OfflineKind.PARTIAL, name = ""))))
+    fun `the kind written by builds with a partial mode is read past`() {
+        val name = Base64.getEncoder().encodeToString("Обед".toByteArray())
+
+        assertEquals(listOf(lunch, lunch, lunch.copy(name = "Обед")), IntervalCodec.decode("13:00-14:00-17-P;13:00-14:00-17-F;13:00-14:00-17-P-$name"))
+        assertEquals("13:00-14:00-17--$name", IntervalCodec.encode(listOf(lunch.copy(name = "Обед"))))
     }
 }

@@ -4,7 +4,6 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.os.Bundle
 import android.util.Log
 import android.util.SizeF
@@ -54,7 +53,7 @@ object WidgetUpdater {
                 setImageViewBitmap(R.id.widget_image, painter.draw(title, details, width, height))
                 setContentDescription(R.id.widget_image, (listOf(title) + details).joinToString(", "))
                 setOnClickPendingIntent(R.id.widget_image, PendingIntent.getActivity(context, 0,
-                    Intent(context, OfflineActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE))
+                    OfflineActivity.standalone(context), PendingIntent.FLAG_IMMUTABLE))
             }
             try {
                 manager.updateAppWidget(id, views)

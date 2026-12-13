@@ -2,8 +2,12 @@ package io.github.andreygladkov.inklineos.settings.offline.ui
 
 import android.Manifest
 import android.app.Application
+import android.content.ComponentName
+import android.content.Intent
 import android.graphics.Rect
+import android.os.Looper
 import android.text.Spanned
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.text.style.TypefaceSpan
@@ -15,7 +19,6 @@ import io.github.andreygladkov.ink.render
 import io.github.andreygladkov.ink.ui.InkButton
 import io.github.andreygladkov.ink.ui.InkTextView
 import io.github.andreygladkov.inklineos.settings.offline.OfflineInterval
-import io.github.andreygladkov.inklineos.settings.offline.OfflineKind
 import io.github.andreygladkov.inklineos.settings.offline.offlineController
 import io.github.andreygladkov.inklineos.settings.ui.SwitchRow
 import java.time.DayOfWeek
@@ -37,11 +40,11 @@ class OfflineActivityTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
 
     @Test fun aNamedIntervalIsListedUnderItsNameWithItsTimeBelow() {
-        context.offlineController.saveInterval(null, OfflineInterval(LocalTime.of(23, 0), LocalTime.of(7, 0), DayOfWeek.entries.toSet(), OfflineKind.PARTIAL, "Сон"))
+        context.offlineController.saveInterval(null, OfflineInterval(LocalTime.of(23, 0), LocalTime.of(7, 0), DayOfWeek.entries.toSet(), name = "Сон"))
         context.offlineController.saveInterval(null, OfflineInterval(LocalTime.of(13, 0), LocalTime.of(14, 0), setOf(DayOfWeek.MONDAY)))
         val activity = Robolectric.buildActivity(OfflineActivity::class.java).setup().get()
         val listed = contentRoot(activity).find<InkButton>().map { it.text.toString() }
-        assertTrue("Сон\n23:00 – 07:00 · Частичный · Каждый день" in listed, listed.toString())
+        assertTrue("Сон\n23:00 – 07:00 · Каждый день" in listed, listed.toString())
         assertTrue("13:00 – 14:00\nПн" in listed, listed.toString())
     }
 
@@ -58,32 +61,31 @@ class OfflineActivityTest {
     }
 
     @Test fun theSwitchOnTheStatusLineTakesThePhoneOfflineAndBack() {
-        val activity = Robolectric.buildActivity(OfflineActivity::class.java).setup().get()
+        val activity = Robolectric.buildActivity(OfflineActivity::class.java).setup().visible().get()
         val status = contentRoot(activity).find<SwitchRow>().first()
         assertEquals("В сети", status.text.toString())
         assertTrue(status.isChecked)
 
-        status.performClick()
+        tap(status, status.width - 1f)
         assertTrue(context.offlineController.widgetContent().modeOn)
         assertFalse(status.isChecked)
         assertTrue(status.text.startsWith("Офлайн"), status.text.toString())
 
-        status.performClick()
+        tap(status, status.width - 1f)
         assertFalse(context.offlineController.widgetContent().modeOn)
         assertTrue(status.isChecked)
     }
 
-    @Test fun theKindsAreOneBlockOfJoinedButtons() {
-        val activity = Robolectric.buildActivity(OfflineActivity::class.java).setup().get()
-        val kinds = contentRoot(activity).find<InkButton>().filter { it.text.toString() in setOf("Полный", "Частичный") }
-        assertEquals(listOf(false to true, true to false), kinds.map { it.isJoinedStart to it.isJoinedEnd })
+    @Test fun theWidgetOpensTheScreenWithTheLauncherIntentToReuseItsTask() {
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(ComponentName(context, OfflineActivity::class.java))
+        assertTrue(OfflineActivity.standalone(context).filterEquals(launcher), launcher.toString())
     }
 
-    @Test fun everyRowAndTextStartsAtTheEdgeOfTheKindsBlock() {
+    @Test fun everyRowAndTextStartsAtTheEdgeOfTheAddButton() {
         context.offlineController.saveInterval(null, OfflineInterval(LocalTime.of(23, 0), LocalTime.of(7, 0), DayOfWeek.entries.toSet(), name = "Сон"))
         val root = contentRoot(Robolectric.buildActivity(OfflineActivity::class.java).setup().get())
         render(root)
-        val edge = root.leftOf(root.find<InkButton>().single { it.text.toString() == "Полный" })
+        val edge = root.leftOf(root.find<InkButton>().single { it.text.toString() == "Добавить интервал" })
         val rows = root.find<InkButton>().filter { it.text.startsWith("Отключать") || it.text.startsWith("Сон") } + root.find<SwitchRow>().first()
         rows.forEach { assertEquals(edge, root.leftOf(it) + it.paddingLeft, it.text.toString()) }
         val texts = root.find<InkTextView>().filter { it !is InkButton && it.isShown && it.text.isNotEmpty() }
@@ -116,4 +118,12 @@ class OfflineActivityTest {
     }
 
     private fun ViewGroup.leftOf(view: View) = Rect().also { view.getDrawingRect(it) }.apply { offsetDescendantRectToMyCoords(view, this) }.left
+
+    private fun tap(view: View, x: Float) {
+        val y = view.height / 2f
+        listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP).forEach { action ->
+            MotionEvent.obtain(0, 0, action, x, y, 0).also { view.dispatchTouchEvent(it) }.recycle()
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+    }
 }

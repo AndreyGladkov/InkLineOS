@@ -23,7 +23,6 @@ import io.github.andreygladkov.ink.ui.addSection
 import io.github.andreygladkov.ink.ui.confirmBeforeAction
 import io.github.andreygladkov.inklineos.settings.R
 import io.github.andreygladkov.inklineos.settings.offline.OfflineInterval
-import io.github.andreygladkov.inklineos.settings.offline.OfflineKind
 import io.github.andreygladkov.inklineos.settings.offline.offlineController
 import java.time.DayOfWeek
 import java.time.LocalTime
@@ -35,9 +34,7 @@ class IntervalEditActivity : AutosaveActivity() {
     private var start = DEFAULT_START
     private var end = DEFAULT_END
     private var days = DayOfWeek.entries.toSet()
-    private var kind: OfflineKind? = null
     private var name = ""
-    private lateinit var kindChoice: KindChoice
     private lateinit var opened: List<Any?>
     private lateinit var startButton: InkButton
     private lateinit var endButton: InkButton
@@ -51,7 +48,6 @@ class IntervalEditActivity : AutosaveActivity() {
             start = existing.start
             end = existing.end
             days = existing.days
-            kind = existing.kind
             name = existing.name
         }
         opened = shown()
@@ -59,7 +55,6 @@ class IntervalEditActivity : AutosaveActivity() {
             start = LocalTime.ofSecondOfDay(saved.getLong(STATE_START))
             end = LocalTime.ofSecondOfDay(saved.getLong(STATE_END))
             days = saved.getIntArray(STATE_DAYS)!!.map(DayOfWeek::of).toSet()
-            kind = saved.getString(STATE_KIND)?.let(OfflineKind::valueOf)
             name = saved.getString(STATE_NAME).orEmpty()
         }
         InkWindow.setContent(this, LinearLayout(this).apply {
@@ -72,7 +67,6 @@ class IntervalEditActivity : AutosaveActivity() {
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         })
         showTimes()
-        showKind()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -80,7 +74,6 @@ class IntervalEditActivity : AutosaveActivity() {
         outState.putLong(STATE_START, start.toSecondOfDay().toLong())
         outState.putLong(STATE_END, end.toSecondOfDay().toLong())
         outState.putIntArray(STATE_DAYS, days.map { it.value }.toIntArray())
-        outState.putString(STATE_KIND, kind?.name)
         outState.putString(STATE_NAME, name)
     }
 
@@ -123,13 +116,6 @@ class IntervalEditActivity : AutosaveActivity() {
         addView(nextDay, wide())
         addSection(getString(R.string.interval_days))
         addView(dayButtons(), wide().apply { topMargin = dp(GAP_DP) })
-        addSection(getString(R.string.interval_kind))
-        kindChoice = KindChoice(this@IntervalEditActivity, listOf(null, OfflineKind.FULL, OfflineKind.PARTIAL)) { picked ->
-            kind = picked
-            showKind()
-        }
-        addView(kindChoice.row, wide().apply { topMargin = dp(GAP_DP) })
-        addView(kindChoice.note, wide())
         error = InkTextView(this@IntervalEditActivity).apply {
             textScale = InkStyle.SECONDARY_SCALE
             isBold = true
@@ -181,15 +167,6 @@ class IntervalEditActivity : AutosaveActivity() {
         nextDay.visibility = if (end < start) View.VISIBLE else View.GONE
     }
 
-    private fun showKind() {
-        val summary = when (kind) {
-            null -> null
-            OfflineKind.FULL -> R.string.kind_full_summary
-            OfflineKind.PARTIAL -> R.string.kind_partial_summary
-        }
-        kindChoice.show(kind, controller.partialAvailability, summary?.let(::getString))
-    }
-
     override fun save(): Boolean {
         if (shown() == opened) return true
         val problem = when {
@@ -202,11 +179,11 @@ class IntervalEditActivity : AutosaveActivity() {
             error.visibility = View.VISIBLE
             return false
         }
-        controller.saveInterval(index, OfflineInterval(start, end, days, kind, name.trim()))
+        controller.saveInterval(index, OfflineInterval(start, end, days, name.trim()))
         return true
     }
 
-    override fun shown() = listOf(start, end, days, kind, name.trim())
+    override fun shown() = listOf(start, end, days, name.trim())
 
     private fun wide() = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
 
@@ -217,7 +194,6 @@ class IntervalEditActivity : AutosaveActivity() {
         private const val STATE_START = "start"
         private const val STATE_END = "end"
         private const val STATE_DAYS = "days"
-        private const val STATE_KIND = "kind"
         private const val STATE_NAME = "name"
         private const val REQUEST_START = 1
         private const val REQUEST_END = 2

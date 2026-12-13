@@ -10,9 +10,7 @@ import java.time.LocalTime
 interface WidgetWords : DurationWords {
     val online: String
     val offline: String
-    val partialOffline: String
     fun offlineUntil(time: LocalTime): String
-    fun partialOfflineUntil(time: LocalTime): String
     fun offlineFrom(time: LocalTime): String
     fun offlineTomorrowFrom(time: LocalTime): String
     fun onlineToday(duration: String): String
@@ -21,15 +19,12 @@ interface WidgetWords : DurationWords {
 data class WidgetContent(
     val today: LocalDate,
     val modeOn: Boolean,
-    val partial: Boolean = false,
     val online: Boolean,
     val leavesAt: LocalDateTime?,
     val onlineToday: Duration,
     val nextOfflineAt: LocalDateTime?,
 ) {
     fun title(words: WidgetWords): String = when {
-        partial && leavesAt != null -> words.partialOfflineUntil(leavesAt.toLocalTime())
-        partial -> words.partialOffline
         modeOn && leavesAt != null -> words.offlineUntil(leavesAt.toLocalTime())
         modeOn || !online -> words.offline
         else -> words.online

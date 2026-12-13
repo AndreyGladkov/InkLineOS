@@ -1,7 +1,12 @@
 package io.github.andreygladkov.inklineos.settings
 
 import android.app.Application
+import android.content.pm.PackageManager
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.ImageDecoder
 import android.graphics.Rect
 import android.text.Spanned
 import android.text.style.TypefaceSpan
@@ -16,8 +21,11 @@ import io.github.andreygladkov.ink.ui.InkButton
 import io.github.andreygladkov.ink.ui.InkTextView
 import io.github.andreygladkov.inklineos.settings.backlight.BacklightActivity
 import io.github.andreygladkov.inklineos.settings.backlight.BacklightThreshold
+import io.github.andreygladkov.inklineos.settings.lockscreen.LockScreenActivity
+import io.github.andreygladkov.inklineos.settings.lockscreen.LockScreenPicture
 import io.github.andreygladkov.inklineos.settings.lockscreen.LockScreenSummary
 import io.github.andreygladkov.inklineos.settings.navigation.HandleHold
+import io.github.andreygladkov.inklineos.settings.navigation.HandleHoldActivity
 import io.github.andreygladkov.inklineos.settings.notifications.LauncherNotifications
 import io.github.andreygladkov.inklineos.settings.offline.offlineController
 import io.github.andreygladkov.inklineos.settings.offline.ui.OfflineActivity
@@ -30,6 +38,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -56,6 +66,19 @@ class SettingsActivityTest {
         assertTrue(offlineScreen.isFinishing)
     }
 
+    @Test fun everySectionOpensItsScreenOnTopOfTheMenuSoBackReturnsToIt() {
+        val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+        val sections = contentRoot(activity).find<InkButton>().filter { it !is SwitchRow && it.contentDescription != "Назад" }
+        assertEquals(5, sections.size, sections.map { it.text }.toString())
+        sections.forEach { section ->
+            section.performClick()
+            val opened = shadowOf(activity).nextStartedActivity
+            assertEquals(0, opened.flags and Intent.FLAG_ACTIVITY_NEW_TASK, section.text.toString())
+        }
+        val activities = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_ACTIVITIES).activities!!
+        assertEquals(emptyList(), activities.filter { it.launchMode != ActivityInfo.LAUNCH_MULTIPLE }.map { it.name })
+    }
+
     @Test fun eachSectionTitleIsBoldAboveARegularSummary() {
         val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
         val offline = contentRoot(activity).find<InkButton>().single { it.text.startsWith("Офлайн") }
@@ -79,27 +102,26 @@ class SettingsActivityTest {
         assertTrue(inked.size * 2 < inked.last() - inked.first(), "dots, not a solid line: $inked")
     }
 
-    @Test fun holdingTheHandleIsSwitchedOffAndOnFromItsRow() {
+    @Test fun theHandleSectionSaysWhatHoldingDoesAndOpensItsScreen() {
         Settings.Secure.putInt(context.contentResolver, "navigation_mode", 2)
-        val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
-        val row = contentRoot(activity).find<SwitchRow>().single { it.text.startsWith("Удержание") }
-        assertEquals("Удержание полоски навигации\nОткрывает и закрывает шторку", row.text.toString())
-        assertTrue(row.isChecked)
-        assertPureBlackAndWhite(render(contentRoot(activity)))
-        row.performClick()
-        assertFalse(HandleHold(context).isEnabled)
-        assertFalse(row.isChecked)
-        assertPureBlackAndWhite(render(contentRoot(activity)))
-        row.performClick()
-        assertTrue(HandleHold(context).isEnabled)
-        assertTrue(row.isChecked)
+        val controller = Robolectric.buildActivity(SettingsActivity::class.java).setup()
+        val section = contentRoot(controller.get()).find<InkButton>().single { it.text.startsWith("Удержание") }
+        assertEquals("Удержание полоски навигации\nОткрывает шторку, ещё 300\u00A0мс — целиком", section.text.toString())
+        HandleHold(context).fullOpenMillis = 0
+        controller.pause().resume()
+        assertEquals("Удержание полоски навигации\nОткрывает и закрывает шторку", section.text.toString())
+        HandleHold(context).isEnabled = false
+        controller.pause().resume()
+        assertEquals("Удержание полоски навигации\nВыключено", section.text.toString())
+        section.performClick()
+        assertEquals(HandleHoldActivity::class.java.name, shadowOf(controller.get()).nextStartedActivity.component?.className)
     }
 
     @Test fun holdingTheHandleSaysItNeedsGestureNavigation() {
         Settings.Secure.putInt(context.contentResolver, "navigation_mode", 0)
         val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
-        val row = contentRoot(activity).find<SwitchRow>().single { it.text.startsWith("Удержание") }
-        assertEquals("Удержание полоски навигации\nРаботает только с навигацией жестами", row.text.toString())
+        val section = contentRoot(activity).find<InkButton>().single { it.text.startsWith("Удержание") }
+        assertEquals("Удержание полоски навигации\nРаботает только с навигацией жестами", section.text.toString())
     }
 
     @Test fun notificationsGoOnlyToInkLauncherFromTheirRowOffByDefault() {
@@ -116,15 +138,20 @@ class SettingsActivityTest {
         assertFalse(row.isChecked)
     }
 
-    @Test fun theDayIsShownOnTheLockScreenUntilSwitchedOffFromItsRow() {
-        val activity = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
-        val row = contentRoot(activity).find<SwitchRow>().single { it.text.startsWith("День") }
-        assertEquals("День на экране блокировки\nВремя в сети, время офлайн и разблокировки за сегодня", row.text.toString())
-        assertTrue(row.isChecked)
-        row.performClick()
-        assertFalse(LockScreenSummary(context).isEnabled)
-        assertFalse(row.isChecked)
-        assertPureBlackAndWhite(render(contentRoot(activity)))
+    @Test fun theLockScreenSectionSaysWhatItShowsAndOpensItsScreen() {
+        val controller = Robolectric.buildActivity(SettingsActivity::class.java).setup()
+        val section = contentRoot(controller.get()).find<InkButton>().single { it.text.startsWith("Экран блокировки") }
+        assertEquals("Экран блокировки\nЧасы, день", section.text.toString())
+        LockScreenPicture(context).import(ImageDecoder.createSource(ByteBuffer.wrap(png())))
+        LockScreenPicture(context).isClockShown = false
+        LockScreenSummary(context).isEnabled = false
+        controller.pause().resume()
+        assertEquals("Экран блокировки\nКартинка", section.text.toString())
+        LockScreenPicture(context).isShown = false
+        controller.pause().resume()
+        assertEquals("Экран блокировки\nБелая бумага", section.text.toString())
+        section.performClick()
+        assertEquals(LockScreenActivity::class.java.name, shadowOf(controller.get()).nextStartedActivity.component?.className)
     }
 
     @Test fun theScrollPauseSectionSaysWhatItDoesAndOpensItsScreen() {
@@ -146,4 +173,8 @@ class SettingsActivityTest {
         section.performClick()
         assertEquals(BacklightActivity::class.java.name, shadowOf(activity).nextStartedActivity.component?.className)
     }
+
+    private fun png() = ByteArrayOutputStream().also {
+        Bitmap.createBitmap(10, 20, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it)
+    }.toByteArray()
 }

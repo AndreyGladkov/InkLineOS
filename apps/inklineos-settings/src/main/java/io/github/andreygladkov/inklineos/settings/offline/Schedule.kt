@@ -5,14 +5,10 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 
-enum class OfflineKind { FULL, PARTIAL }
-
-/** An interval without its own [kind] follows the kind chosen for the whole mode. */
 data class OfflineInterval(
     val start: LocalTime,
     val end: LocalTime,
     val days: Set<DayOfWeek>,
-    val kind: OfflineKind? = null,
     val name: String = "",
 ) {
     init {
@@ -22,27 +18,19 @@ data class OfflineInterval(
 
     val crossesMidnight: Boolean get() = end < start
 
-    fun occurrenceOn(date: LocalDate, kind: OfflineKind): Period? {
+    fun occurrenceOn(date: LocalDate): Period? {
         if (date.dayOfWeek !in days) return null
         val endDate = if (crossesMidnight) date.plusDays(1) else date
-        return Period(date.atTime(start), endDate.atTime(end), kind)
+        return Period(date.atTime(start), endDate.atTime(end))
     }
 }
 
-data class Period(val start: LocalDateTime, val end: LocalDateTime, val kind: OfflineKind = OfflineKind.FULL) {
+data class Period(val start: LocalDateTime, val end: LocalDateTime) {
     operator fun contains(time: LocalDateTime): Boolean = time >= start && time < end
 }
 
-/**
- * Intervals of the partial kind are left out while [partialAvailable] is false. Where intervals overlap,
- * the full kind wins, as the stricter one; touching intervals of different kinds stay apart, so the
- * kind changes at their border.
- */
-class Schedule(
-    val intervals: List<OfflineInterval>,
-    private val defaultKind: OfflineKind = OfflineKind.FULL,
-    private val partialAvailable: Boolean = true,
-) {
+/** Overlapping and touching intervals make one period. */
+class Schedule(val intervals: List<OfflineInterval>) {
     fun periodAt(time: LocalDateTime): Period? = periodsAround(time).firstOrNull { time in it }
 
     fun nextChange(time: LocalDateTime): LocalDateTime? = periodAt(time)?.end ?: nextStart(time)
@@ -53,10 +41,7 @@ class Schedule(
         val today = time.toLocalDate()
         val occurrences = (-1L..DAYS_AHEAD).flatMap { offset ->
             val date = today.plusDays(offset)
-            intervals.mapNotNull { interval ->
-                val kind = interval.kind ?: defaultKind
-                if (kind == OfflineKind.PARTIAL && !partialAvailable) null else interval.occurrenceOn(date, kind)
-            }
+            intervals.mapNotNull { it.occurrenceOn(date) }
         }
         return merge(occurrences)
     }
@@ -64,9 +49,8 @@ class Schedule(
     private fun merge(occurrences: List<Period>): List<Period> =
         occurrences.sortedBy { it.start }.fold(mutableListOf()) { merged, next ->
             val last = merged.lastOrNull()
-            if (last != null && (next.start < last.end || next.start == last.end && next.kind == last.kind)) {
-                val kind = if (OfflineKind.FULL in setOf(last.kind, next.kind)) OfflineKind.FULL else OfflineKind.PARTIAL
-                merged[merged.lastIndex] = last.copy(end = maxOf(last.end, next.end), kind = kind)
+            if (last != null && next.start <= last.end) {
+                merged[merged.lastIndex] = last.copy(end = maxOf(last.end, next.end))
             } else {
                 merged += next
             }

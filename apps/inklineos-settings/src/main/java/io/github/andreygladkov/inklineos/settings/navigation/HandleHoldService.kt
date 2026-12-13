@@ -18,7 +18,7 @@ import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
-import io.github.andreygladkov.inklineos.settings.offline.InkLauncher
+import io.github.andreygladkov.inklineos.settings.scrollpause.InkLauncher
 import io.github.andreygladkov.inklineos.settings.scrollpause.ScrollGuard
 import kotlin.math.roundToInt
 
@@ -26,7 +26,8 @@ import kotlin.math.roundToInt
  * Gesture navigation gives a long press on the handle to Circle to Search where the Google app offers it and
  * to nobody otherwise, so an invisible strip over the handle catches it and Launcher3's own long press is
  * switched off meanwhile. Launcher3 still sees every touch through its gesture monitor and takes over swipes,
- * which reach the strip only as a cancel.
+ * which reach the strip only as a cancel. A window that opens under a held finger does not take its touch, so
+ * the strip also sees the finger stay on after the shade opened.
  *
  * The same service watches scrolling for [ScrollGuard]: the image enables this one accessibility service.
  */
@@ -36,6 +37,12 @@ class HandleHoldService : AccessibilityService() {
     private val keyguard by lazy { getSystemService(KeyguardManager::class.java) }
     private val launcherLongPress by lazy { LauncherHandleLongPress(this) }
     private var openedOnLockScreen = false
+    private val fullOpenHold by lazy {
+        FullOpenHold(Handler(Looper.getMainLooper()), { handleHold.fullOpenMillis }) {
+            strip?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
+        }
+    }
     private var strip: View? = null
     private var stripTouchable = true
     private var enabledListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
@@ -114,10 +121,15 @@ class HandleHoldService : AccessibilityService() {
 
             override fun onLongPress(e: MotionEvent) {
                 strip?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                if (isShadeOpen()) closeShade() else openShade()
+                if (isShadeOpen()) {
+                    closeShade()
+                } else {
+                    openShade()
+                    fullOpenHold.onShadeOpened()
+                }
             }
         })
-        val view = View(this).apply { setOnTouchListener { _, event -> detector.onTouchEvent(event) } }
+        val view = View(this).apply { setOnTouchListener { _, event -> fullOpenHold.onTouch(event); detector.onTouchEvent(event) } }
         stripTouchable = true
         windowManager.addView(view, layoutParams(stripTouchable))
         strip = view

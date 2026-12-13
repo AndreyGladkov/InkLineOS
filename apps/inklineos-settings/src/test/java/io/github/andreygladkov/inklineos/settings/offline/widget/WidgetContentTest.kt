@@ -11,8 +11,6 @@ class WidgetContentTest {
     private val words = object : WidgetWords {
         override val online = "online"
         override val offline = "offline"
-        override val partialOffline = "partly offline"
-        override fun partialOfflineUntil(time: LocalTime) = "partly offline until $time"
         override fun offlineUntil(time: LocalTime) = "offline until $time"
         override fun offlineFrom(time: LocalTime) = "offline from $time"
         override fun offlineTomorrowFrom(time: LocalTime) = "offline tomorrow from $time"
@@ -68,11 +66,4 @@ class WidgetContentTest {
         assertEquals(1, modeOn.details(words).size)
     }
 
-    @Test
-    fun `a partial mode says so while the network stays on`() {
-        val partial = online.copy(modeOn = true, partial = true)
-
-        assertEquals("partly offline", partial.title(words))
-        assertEquals("partly offline until 07:00", partial.copy(leavesAt = at(MONDAY_DATE.plusDays(1), 7, 0)).title(words))
-    }
 }
