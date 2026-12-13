@@ -1,12 +1,16 @@
 # InkLine OS
 
+[English](README.md) · **Русский**
+
 Образ `system` для Hisense A9 (HLTE556N) на основе LineageOS 23.2 GSI (Android 16) и приложения под его e-ink экран. Вендор и ядро остаются стоковыми: Android 11, сборка L2037, ядро 4.19.
+
+Готовые образы и инструкция по установке — в [релизах A9PatchingService](https://github.com/AndreyGladkov/A9PatchingService/releases/latest).
 
 ## Что где лежит
 
 | Папка | Что внутри |
 |---|---|
-| `apps/inklineos-settings` | InkLine OS Settings: офлайн-режим, полоска навигации, подсветка, сводка дня на экране блокировки |
+| `apps/inklineos-settings` | InkLine OS Settings: офлайн-режим, пауза листания, полоска навигации, подсветка, уведомления, экран блокировки |
 | `apps/ink` | Ink-приложения (сабмодуль): лаунчер, телефон, сообщения, часы и другие |
 | `lineage/` | Основа дерева: манифесты, чужие патчи, которые нужны A9, и скрипт наложения серии HBPC |
 | `patches/` | Наши патчи к исходникам LineageOS и `apply.sh` |
@@ -67,7 +71,7 @@ bash devices/hisense-a9/prep.sh
 Правки в дереве коммитить в проекте и выгружать в `patches/<проект>/` следующим номером:
 
 ```sh
-git -C <дерево>/frameworks/base format-patch --zero-commit --binary --start-number 17 -1 HEAD -o patches/frameworks_base
+git -C <дерево>/frameworks/base format-patch --zero-commit --binary --start-number 18 -1 HEAD -o patches/frameworks_base
 ```
 
 Патчи к одному проекту зависят от предыдущих номеров. Патчи SettingsLib в `frameworks_base` нужны патчу `packages_apps_Settings/0004`.
