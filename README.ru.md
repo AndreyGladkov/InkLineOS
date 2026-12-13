@@ -4,7 +4,7 @@
 
 Образ `system` для Hisense A9 (HLTE556N) на основе LineageOS 23.2 GSI (Android 16) и приложения под его e-ink экран. Вендор и ядро остаются стоковыми: Android 11, сборка L2037, ядро 4.19.
 
-Готовые образы и инструкция по установке — в [релизах A9PatchingService](https://github.com/AndreyGladkov/A9PatchingService/releases/latest).
+Готовые образы и инструкция по установке — в [релизах](https://github.com/AndreyGladkov/InkLineOS/releases/latest).
 
 ## Что где лежит
 

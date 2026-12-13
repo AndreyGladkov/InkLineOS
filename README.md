@@ -4,7 +4,7 @@
 
 A `system` image for the Hisense A9 (HLTE556N) built on the LineageOS 23.2 GSI (Android 16), with apps made for its e-ink screen. The vendor and kernel stay stock: Android 11, build L2037, kernel 4.19.
 
-Ready images and installation steps are in the [A9PatchingService releases](https://github.com/AndreyGladkov/A9PatchingService/releases/latest).
+Ready images and installation steps are in the [releases](https://github.com/AndreyGladkov/InkLineOS/releases/latest).
 
 ## Repository layout
 
