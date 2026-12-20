@@ -67,6 +67,12 @@
     <string name="lock_screen_fade_percent">%d%%</string>
     <string name="lock_screen_day">Day today</string>
     <string name="lock_screen_summary_on">Time online, time offline and unlocks today</string>
+    <string name="lock_screen_night">Moon at night</string>
+    <string name="lock_screen_night_summary">The always-on display stops redrawing and hides the time under a moon, which saves the battery</string>
+    <string name="lock_screen_night_start">Night starts</string>
+    <string name="lock_screen_night_end">Night ends</string>
+    <string name="lock_screen_night_next_day">The next day</string>
+    <string name="lock_screen_night_empty">At the start, so there is no night</string>
     <string name="lock_screen_shows_picture">picture</string>
     <string name="lock_screen_shows_clock">clock</string>
     <string name="lock_screen_shows_day">day</string>

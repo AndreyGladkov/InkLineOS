@@ -5,15 +5,21 @@ import android.app.Application
 import android.content.Intent
 import android.os.Looper
 import android.provider.MediaStore
+import android.view.KeyEvent
+import android.view.inputmethod.InputMethodManager
 import android.graphics.ImageDecoder
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
+import java.time.LocalTime
 import io.github.andreygladkov.ink.A9_QUALIFIERS
 import io.github.andreygladkov.ink.assertPureBlackAndWhite
 import io.github.andreygladkov.ink.contentRoot
 import io.github.andreygladkov.ink.find
 import io.github.andreygladkov.ink.render
+import io.github.andreygladkov.ink.typeDigits
 import io.github.andreygladkov.ink.ui.InkButton
+import io.github.andreygladkov.ink.ui.DigitField
+import io.github.andreygladkov.ink.ui.InkTextView
 import io.github.andreygladkov.inklineos.settings.R
 import io.github.andreygladkov.inklineos.settings.ui.SwitchRow
 import org.junit.runner.RunWith
@@ -126,5 +132,56 @@ class LockScreenActivityTest {
             Thread.sleep(20)
             shadowOf(Looper.getMainLooper()).idle()
         } while (pictureRow.text.toString() == importing && System.currentTimeMillis() < deadline)
+    }
+
+    @Test fun theMoonHoursStandAcrossFromTheirTitlesOnlyWhileTheMoonIsOn() {
+        val activity = Robolectric.buildActivity(LockScreenActivity::class.java).setup().get()
+        val root = contentRoot(activity)
+        val moon = root.find<SwitchRow>().single { it.text.startsWith("Луна ночью") }
+        assertTrue(moon.isChecked)
+        assertEquals("Начало ночи", root.find<InkTextView>().single { it.text.startsWith("Начало ночи") }.text.toString())
+        assertEquals("Конец ночи\nСледующего дня", root.find<InkTextView>().single { it.text.startsWith("Конец ночи") }.text.toString())
+        val start = root.find<InkButton>().single { it.text.toString() == "23:00" }
+        assertEquals(1, root.find<InkButton>().count { it.text.toString() == "07:00" })
+        assertEquals(listOf("Начало ночи", "Конец ночи"), root.find<InkButton>().filter { it.icon == R.drawable.ic_edit }.map { it.contentDescription })
+        assertPureBlackAndWhite(render(root))
+
+        moon.performClick()
+        assertFalse(AodNight(context).isEnabled)
+        assertFalse(start.isShown)
+    }
+
+    @Test fun aTapOnTheTimeOpensTheKeyboardAsItsEditButtonDoes() {
+        val activity = Robolectric.buildActivity(LockScreenActivity::class.java).setup().get()
+        val root = contentRoot(activity)
+        root.find<InkButton>().single { it.text.toString() == "23:00" }.performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(root.find<DigitField>().single().hasFocus())
+    }
+
+    @Test fun theEditButtonOpensTheKeyboardRightUnderTheTime() {
+        val activity = Robolectric.buildActivity(LockScreenActivity::class.java).setup().get()
+        val root = contentRoot(activity)
+        root.find<InkButton>().single { it.contentDescription == "Начало ночи" }.performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val digits = root.find<DigitField>().single()
+        assertTrue(digits.hasFocus())
+        assertTrue(shadowOf(context.getSystemService(InputMethodManager::class.java)).isSoftInputVisible)
+
+        root.typeDigits("0700")
+        digits.onKeyDown(KeyEvent.KEYCODE_ENTER, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+        assertEquals(LocalTime.of(7, 0), AodNight(context).start)
+        assertTrue(root.find<DigitField>().isEmpty())
+        assertEquals("Конец ночи\nСовпадает с началом, ночи нет", root.find<InkTextView>().single { it.text.startsWith("Конец ночи") }.text.toString())
+    }
+
+    @Test fun leavingTheScreenKeepsATypedTime() {
+        val controller = Robolectric.buildActivity(LockScreenActivity::class.java).setup()
+        val root = contentRoot(controller.get())
+        root.find<InkButton>().single { it.contentDescription == "Конец ночи" }.performClick()
+        root.typeDigits("0630")
+
+        controller.pause()
+        assertEquals(LocalTime.of(6, 30), AodNight(context).end)
     }
 }

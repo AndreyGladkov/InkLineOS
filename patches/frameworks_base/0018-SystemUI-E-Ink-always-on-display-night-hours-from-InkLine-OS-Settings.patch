@@ -1,0 +1,243 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrei Gladkov <3080207+AndreyGladkov@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 22:20:10 +0300
+Subject: [PATCH] SystemUI: E-Ink always-on display night hours from InkLine OS
+ Settings
+
+---
+diff --git a/packages/SystemUI/src/com/android/systemui/doze/DozeUi.java b/packages/SystemUI/src/com/android/systemui/doze/DozeUi.java
+index 6d6ceba..7f01156 100644
+--- a/packages/SystemUI/src/com/android/systemui/doze/DozeUi.java
++++ b/packages/SystemUI/src/com/android/systemui/doze/DozeUi.java
+@@ -198,14 +198,15 @@ public class DozeUi implements DozeMachine.Part {
+             return;
+         }
+         long time = System.currentTimeMillis();
+-        if (mEink && EinkAodSchedule.isNight(time, TimeZone.getDefault())) {
++        EinkAodSchedule schedule = mEink ? EinkAodSchedule.read(mContext.getContentResolver()) : null;
++        if (schedule != null && schedule.isNight(time, TimeZone.getDefault())) {
+             enterNight();
+             return;
+         }
+         mTimeTickScheduled = true;
+ 
+-        long next = mEink
+-                ? EinkAodSchedule.nextTick(time, TimeZone.getDefault()) : roundToNextMinute(time);
++        long next = schedule != null
++                ? schedule.nextTick(time, TimeZone.getDefault()) : roundToNextMinute(time);
+         long delta = next - time;
+         boolean scheduled = mTimeTicker.schedule(delta, AlarmTimeout.MODE_RESCHEDULE_IF_SCHEDULED);
+         if (scheduled) {
+diff --git a/packages/SystemUI/src/com/android/systemui/doze/EinkAodSchedule.java b/packages/SystemUI/src/com/android/systemui/doze/EinkAodSchedule.java
+index 7971ee5..0ed5bca 100644
+--- a/packages/SystemUI/src/com/android/systemui/doze/EinkAodSchedule.java
++++ b/packages/SystemUI/src/com/android/systemui/doze/EinkAodSchedule.java
+@@ -14,8 +14,13 @@
+  * limitations under the License.
+  */
+ 
++
+ package com.android.systemui.doze;
+ 
++import android.content.ContentResolver;
++import android.os.UserHandle;
++import android.provider.Settings;
++
+ import java.util.Calendar;
+ import java.util.TimeZone;
+ 
+@@ -26,29 +31,76 @@ import java.util.TimeZone;
+  */
+ public final class EinkAodSchedule {
+     static final int TICK_MINUTES = 10;
+-    static final int NIGHT_START_HOUR = 23;
+-    static final int NIGHT_END_HOUR = 7;
++    static final int DEFAULT_NIGHT_START = 23 * 60;
++    static final int DEFAULT_NIGHT_END = 7 * 60;
++    private static final int MINUTES_PER_DAY = 24 * 60;
++
++    // Written by InkLine OS Settings (io.github.andreygladkov.inklineos.settings): the night switch as 1 or 0,
++    // its start and end as minutes of the day.
++    private static final String SETTING_NIGHT = "inklineos_aod_night";
++    private static final String SETTING_NIGHT_START = "inklineos_aod_night_start";
++    private static final String SETTING_NIGHT_END = "inklineos_aod_night_end";
++
++    private final boolean mHasNight;
++    private final int mNightStart;
++    private final int mNightEnd;
+ 
+-    private EinkAodSchedule() {}
++    EinkAodSchedule(boolean nightOn, int nightStart, int nightEnd) {
++        mNightStart = isMinuteOfDay(nightStart) ? nightStart : DEFAULT_NIGHT_START;
++        mNightEnd = isMinuteOfDay(nightEnd) ? nightEnd : DEFAULT_NIGHT_END;
++        mHasNight = nightOn && mNightStart != mNightEnd;
++    }
++
++    public static EinkAodSchedule read(ContentResolver resolver) {
++        return new EinkAodSchedule(
++                read(resolver, SETTING_NIGHT, 1) == 1,
++                read(resolver, SETTING_NIGHT_START, DEFAULT_NIGHT_START),
++                read(resolver, SETTING_NIGHT_END, DEFAULT_NIGHT_END));
++    }
+ 
+     public static long tickMillis() {
+         return TICK_MINUTES * 60_000L;
+     }
+ 
+-    public static boolean isNight(long timeMillis, TimeZone zone) {
+-        int hour = calendar(timeMillis, zone).get(Calendar.HOUR_OF_DAY);
+-        return hour >= NIGHT_START_HOUR || hour < NIGHT_END_HOUR;
++    public boolean isNight(long timeMillis, TimeZone zone) {
++        if (!mHasNight) {
++            return false;
++        }
++        int minute = minuteOfDay(calendar(timeMillis, zone));
++        return mNightStart < mNightEnd
++                ? minute >= mNightStart && minute < mNightEnd
++                : minute >= mNightStart || minute < mNightEnd;
+     }
+ 
+-    public static long nextTick(long timeMillis, TimeZone zone) {
++    /** The next 10 minute step, or the start of the night if it comes first. */
++    public long nextTick(long timeMillis, TimeZone zone) {
+         Calendar calendar = calendar(timeMillis, zone);
+         calendar.set(Calendar.MILLISECOND, 0);
+         calendar.set(Calendar.SECOND, 0);
+-        int minute = calendar.get(Calendar.MINUTE);
+-        calendar.add(Calendar.MINUTE, TICK_MINUTES - minute % TICK_MINUTES);
++        int minute = minuteOfDay(calendar);
++        int step = TICK_MINUTES - minute % TICK_MINUTES;
++        if (mHasNight) {
++            int untilNight = Math.floorMod(mNightStart - minute, MINUTES_PER_DAY);
++            if (untilNight > 0 && untilNight < step) {
++                step = untilNight;
++            }
++        }
++        calendar.add(Calendar.MINUTE, step);
+         return calendar.getTimeInMillis();
+     }
+ 
++    private static int read(ContentResolver resolver, String name, int fallback) {
++        return Settings.Secure.getIntForUser(resolver, name, fallback, UserHandle.USER_CURRENT);
++    }
++
++    private static boolean isMinuteOfDay(int minute) {
++        return minute >= 0 && minute < MINUTES_PER_DAY;
++    }
++
++    private static int minuteOfDay(Calendar calendar) {
++        return calendar.get(Calendar.HOUR_OF_DAY) * 60 + calendar.get(Calendar.MINUTE);
++    }
++
+     private static Calendar calendar(long timeMillis, TimeZone zone) {
+         Calendar calendar = Calendar.getInstance(zone);
+         calendar.setTimeInMillis(timeMillis);
+diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/doze/EinkAodScheduleTest.java b/packages/SystemUI/multivalentTests/src/com/android/systemui/doze/EinkAodScheduleTest.java
+index 2086a97..c1c6d0e 100644
+--- a/packages/SystemUI/multivalentTests/src/com/android/systemui/doze/EinkAodScheduleTest.java
++++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/doze/EinkAodScheduleTest.java
+@@ -30,6 +30,8 @@ import org.junit.runners.JUnit4;
+ @RunWith(JUnit4.class)
+ public class EinkAodScheduleTest {
+     private static final TimeZone MOSCOW = TimeZone.getTimeZone("Europe/Moscow");
++    private static final EinkAodSchedule ELEVEN_TO_SEVEN =
++            new EinkAodSchedule(true, EinkAodSchedule.DEFAULT_NIGHT_START, EinkAodSchedule.DEFAULT_NIGHT_END);
+ 
+     private static long at(int day, int hour, int minute, int second) {
+         Calendar calendar = Calendar.getInstance(MOSCOW);
+@@ -38,41 +40,79 @@ public class EinkAodScheduleTest {
+         return calendar.getTimeInMillis();
+     }
+ 
++    private static int minutes(int hour, int minute) {
++        return hour * 60 + minute;
++    }
++
+     @Test
+     public void nextTick_roundsUpToTheNextTenMinutes() {
+-        assertEquals(at(24, 12, 40, 0), EinkAodSchedule.nextTick(at(24, 12, 34, 25), MOSCOW));
++        assertEquals(at(24, 12, 40, 0), ELEVEN_TO_SEVEN.nextTick(at(24, 12, 34, 25), MOSCOW));
+     }
+ 
+     @Test
+     public void nextTick_onABoundary_movesToTheFollowingOne() {
+-        assertEquals(at(24, 12, 50, 0), EinkAodSchedule.nextTick(at(24, 12, 40, 0), MOSCOW));
++        assertEquals(at(24, 12, 50, 0), ELEVEN_TO_SEVEN.nextTick(at(24, 12, 40, 0), MOSCOW));
+     }
+ 
+     @Test
+     public void nextTick_crossesTheHourAndTheDay() {
+-        assertEquals(at(24, 13, 0, 0), EinkAodSchedule.nextTick(at(24, 12, 59, 59), MOSCOW));
+-        assertEquals(at(25, 0, 0, 0), EinkAodSchedule.nextTick(at(24, 23, 55, 0), MOSCOW));
++        assertEquals(at(24, 13, 0, 0), ELEVEN_TO_SEVEN.nextTick(at(24, 12, 59, 59), MOSCOW));
++        assertEquals(at(25, 0, 0, 0), ELEVEN_TO_SEVEN.nextTick(at(24, 23, 55, 0), MOSCOW));
+     }
+ 
+     @Test
+     public void nextTick_landsOnTheNightStart() {
+-        assertEquals(at(24, 23, 0, 0), EinkAodSchedule.nextTick(at(24, 22, 51, 0), MOSCOW));
+-        assertTrue(EinkAodSchedule.isNight(at(24, 23, 0, 0), MOSCOW));
++        assertEquals(at(24, 23, 0, 0), ELEVEN_TO_SEVEN.nextTick(at(24, 22, 51, 0), MOSCOW));
++        assertTrue(ELEVEN_TO_SEVEN.isNight(at(24, 23, 0, 0), MOSCOW));
++    }
++
++    @Test
++    public void nextTick_landsOnANightStartBetweenSteps() {
++        EinkAodSchedule schedule = new EinkAodSchedule(true, minutes(22, 45), minutes(6, 15));
++        assertEquals(at(24, 22, 45, 0), schedule.nextTick(at(24, 22, 41, 30), MOSCOW));
++        assertTrue(schedule.isNight(at(24, 22, 45, 0), MOSCOW));
++        assertEquals(at(24, 22, 40, 0), schedule.nextTick(at(24, 22, 33, 0), MOSCOW));
+     }
+ 
+     @Test
+     public void isNight_coversElevenPmToSevenAm() {
+-        assertFalse(EinkAodSchedule.isNight(at(24, 22, 59, 59), MOSCOW));
+-        assertTrue(EinkAodSchedule.isNight(at(24, 23, 0, 0), MOSCOW));
+-        assertTrue(EinkAodSchedule.isNight(at(25, 3, 0, 0), MOSCOW));
+-        assertTrue(EinkAodSchedule.isNight(at(25, 6, 59, 59), MOSCOW));
+-        assertFalse(EinkAodSchedule.isNight(at(25, 7, 0, 0), MOSCOW));
++        assertFalse(ELEVEN_TO_SEVEN.isNight(at(24, 22, 59, 59), MOSCOW));
++        assertTrue(ELEVEN_TO_SEVEN.isNight(at(24, 23, 0, 0), MOSCOW));
++        assertTrue(ELEVEN_TO_SEVEN.isNight(at(25, 3, 0, 0), MOSCOW));
++        assertTrue(ELEVEN_TO_SEVEN.isNight(at(25, 6, 59, 59), MOSCOW));
++        assertFalse(ELEVEN_TO_SEVEN.isNight(at(25, 7, 0, 0), MOSCOW));
++    }
++
++    @Test
++    public void isNight_withinOneDay() {
++        EinkAodSchedule schedule = new EinkAodSchedule(true, minutes(13, 30), minutes(15, 0));
++        assertFalse(schedule.isNight(at(24, 13, 29, 59), MOSCOW));
++        assertTrue(schedule.isNight(at(24, 13, 30, 0), MOSCOW));
++        assertFalse(schedule.isNight(at(24, 15, 0, 0), MOSCOW));
++        assertFalse(schedule.isNight(at(24, 23, 30, 0), MOSCOW));
++    }
++
++    @Test
++    public void isNight_neverWhenSwitchedOffOrEmpty() {
++        EinkAodSchedule off = new EinkAodSchedule(false, minutes(23, 0), minutes(7, 0));
++        EinkAodSchedule empty = new EinkAodSchedule(true, minutes(23, 0), minutes(23, 0));
++        assertFalse(off.isNight(at(25, 3, 0, 0), MOSCOW));
++        assertFalse(empty.isNight(at(24, 23, 0, 0), MOSCOW));
++        assertEquals(at(24, 23, 0, 0), off.nextTick(at(24, 22, 51, 0), MOSCOW));
++        assertEquals(at(24, 22, 50, 0), off.nextTick(at(24, 22, 41, 0), MOSCOW));
++    }
++
++    @Test
++    public void isNight_outsideTheDayFallsBackToElevenToSeven() {
++        EinkAodSchedule schedule = new EinkAodSchedule(true, minutes(24, 0), -1);
++        assertTrue(schedule.isNight(at(24, 23, 0, 0), MOSCOW));
++        assertFalse(schedule.isNight(at(25, 7, 0, 0), MOSCOW));
+     }
+ 
+     @Test
+     public void isNight_usesTheGivenZone() {
+         long moscowOneAm = at(25, 1, 0, 0);
+-        assertTrue(EinkAodSchedule.isNight(moscowOneAm, MOSCOW));
+-        assertFalse(EinkAodSchedule.isNight(moscowOneAm, TimeZone.getTimeZone("UTC")));
++        assertTrue(ELEVEN_TO_SEVEN.isNight(moscowOneAm, MOSCOW));
++        assertFalse(ELEVEN_TO_SEVEN.isNight(moscowOneAm, TimeZone.getTimeZone("UTC")));
+     }
+ }
+-- 
+2.53.0
+

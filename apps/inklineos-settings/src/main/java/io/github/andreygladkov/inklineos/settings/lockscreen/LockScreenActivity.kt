@@ -10,15 +10,21 @@ import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import io.github.andreygladkov.ink.eink.InkStyle
 import io.github.andreygladkov.ink.ui.InkButton
 import io.github.andreygladkov.ink.ui.InkChoiceRow
+import io.github.andreygladkov.ink.ui.DatePatterns
 import io.github.andreygladkov.ink.ui.InkHeader
 import io.github.andreygladkov.ink.ui.InkTextView
 import io.github.andreygladkov.ink.ui.InkWindow
+import io.github.andreygladkov.ink.ui.InlinePickers
+import io.github.andreygladkov.ink.ui.iconButton
+import io.github.andreygladkov.ink.ui.valueRow
 import io.github.andreygladkov.inklineos.settings.R
 import io.github.andreygladkov.inklineos.settings.ui.SwitchRow
 import io.github.andreygladkov.inklineos.settings.ui.flushRowParams
+import io.github.andreygladkov.inklineos.settings.ui.headed
 import io.github.andreygladkov.inklineos.settings.ui.headedLines
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
@@ -26,6 +32,7 @@ import kotlin.math.roundToInt
 class LockScreenActivity : Activity() {
     private val picture by lazy { LockScreenPicture(this) }
     private val summary by lazy { LockScreenSummary(this) }
+    private val night by lazy { AodNight(this) }
     private val worker = Executors.newSingleThreadExecutor()
     private var importing = false
     private var importFailed = false
@@ -33,6 +40,13 @@ class LockScreenActivity : Activity() {
     private lateinit var clockRow: SwitchRow
     private lateinit var summaryRow: SwitchRow
     private lateinit var fadeRow: View
+    private lateinit var nightRow: SwitchRow
+    private lateinit var nightTimes: View
+    private lateinit var nightStartLabel: InkTextView
+    private lateinit var nightEndLabel: InkTextView
+    private lateinit var nightStartTime: InkButton
+    private lateinit var nightEndTime: InkButton
+    private lateinit var pickers: InlinePickers
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,28 +73,61 @@ class LockScreenActivity : Activity() {
                 show()
             }
         }
+        nightRow = SwitchRow(this).apply {
+            setOnClickListener {
+                night.isEnabled = !night.isEnabled
+                show()
+            }
+        }
+        pickers = InlinePickers(this, dp(GAP_DP))
+        nightStartLabel = InkTextView(this)
+        nightEndLabel = InkTextView(this)
+        nightStartTime = nightTimeText()
+        nightEndTime = nightTimeText()
+        val editNightStart = nightTimeEdit(R.string.lock_screen_night_start, nightStartTime)
+        val editNightEnd = nightTimeEdit(R.string.lock_screen_night_end, nightEndTime)
+        nightTimes = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(valueRow(this@LockScreenActivity, nightStartLabel, nightStartTime, editNightStart), wide())
+            addView(pickers.time(NIGHT_START, editNightStart, { night.start }) { night.start = it; show() }, wide())
+            addView(valueRow(this@LockScreenActivity, nightEndLabel, nightEndTime, editNightEnd), wide())
+            addView(pickers.time(NIGHT_END, editNightEnd, { night.end }) { night.end = it; show() }, wide())
+        }
         InkWindow.setContent(this, LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(InkHeader.of(this@LockScreenActivity, getString(R.string.lock_screen), ::finish))
-            addView(LinearLayout(this@LockScreenActivity).apply {
-                orientation = LinearLayout.VERTICAL
-                val padding = dp(PADDING_DP)
-                setPadding(padding, padding, padding, padding)
-                addView(InkTextView(this@LockScreenActivity).apply {
-                    setText(R.string.lock_screen_explanation)
-                    textScale = InkStyle.SECONDARY_SCALE
-                }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-                addView(pictureRow, flushRowParams(this@LockScreenActivity))
-                addView(clockRow, flushRowParams(this@LockScreenActivity))
-                addView(fadeRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-                addView(summaryRow, flushRowParams(this@LockScreenActivity))
-            })
+            addView(ScrollView(this@LockScreenActivity).apply {
+                isVerticalScrollBarEnabled = false
+                overScrollMode = View.OVER_SCROLL_NEVER
+                addView(body())
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         })
+    }
+
+    private fun body() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        val padding = dp(PADDING_DP)
+        setPadding(padding, padding, padding, padding)
+        addView(InkTextView(this@LockScreenActivity).apply {
+            setText(R.string.lock_screen_explanation)
+            textScale = InkStyle.SECONDARY_SCALE
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        addView(pictureRow, flushRowParams(this@LockScreenActivity))
+        addView(clockRow, flushRowParams(this@LockScreenActivity))
+        addView(fadeRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        addView(summaryRow, flushRowParams(this@LockScreenActivity))
+        addView(nightRow, flushRowParams(this@LockScreenActivity))
+        addView(nightTimes, wide())
     }
 
     override fun onResume() {
         super.onResume()
         show()
+    }
+
+    override fun onPause() {
+        if (!pickers.take()) pickers.close()
+        super.onPause()
     }
 
     override fun onDestroy() {
@@ -109,6 +156,13 @@ class LockScreenActivity : Activity() {
         @Suppress("DEPRECATION")
         startActivityForResult(Intent(this, PictureChoiceActivity::class.java), REQUEST_CHOICE)
     }
+
+    private fun nightTimeText() = InkButton(this).apply { isBordered = false }
+
+    private fun nightTimeEdit(title: Int, time: InkButton) =
+        iconButton(this, R.drawable.ic_edit, getString(title)).also { edit -> time.setOnClickListener { edit.performClick() } }
+
+    private fun wide() = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
 
     private fun pickFromGallery() {
         @Suppress("DEPRECATION")
@@ -154,6 +208,22 @@ class LockScreenActivity : Activity() {
         fadeRow.visibility = if (picture.isSet && picture.isClockShown) View.VISIBLE else View.GONE
         summaryRow.text = summaryRow.headedLines(getString(R.string.lock_screen_day), getString(R.string.lock_screen_summary_on))
         summaryRow.isChecked = summary.isEnabled
+        nightRow.text = nightRow.headedLines(getString(R.string.lock_screen_night), getString(R.string.lock_screen_night_summary))
+        nightRow.isChecked = night.isEnabled
+        if (!night.isEnabled) pickers.close()
+        nightTimes.visibility = if (night.isEnabled) View.VISIBLE else View.GONE
+        val time = DatePatterns.time(this)
+        nightStartTime.text = time.format(night.start)
+        nightEndTime.text = time.format(night.end)
+        nightStartLabel.text = nightStartLabel.headed(getString(R.string.lock_screen_night_start))
+        val endTitle = getString(R.string.lock_screen_night_end)
+        nightEndLabel.text = nightEndNote()?.let { nightEndLabel.headedLines(endTitle, it) } ?: nightEndLabel.headed(endTitle)
+    }
+
+    private fun nightEndNote() = when {
+        night.end == night.start -> getString(R.string.lock_screen_night_empty)
+        night.end < night.start -> getString(R.string.lock_screen_night_next_day)
+        else -> null
     }
 
     private fun fadeLabel(percent: Int) =
@@ -165,6 +235,9 @@ class LockScreenActivity : Activity() {
         const val TAG = "LockScreenPicture"
         const val REQUEST_PICTURE = 1
         const val REQUEST_CHOICE = 2
+        const val NIGHT_START = "night_start"
+        const val NIGHT_END = "night_end"
+        const val GAP_DP = 8f
         const val PADDING_DP = 16f
     }
 }

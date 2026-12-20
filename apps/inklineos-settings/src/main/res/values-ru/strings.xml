@@ -65,6 +65,12 @@
     <string name="lock_screen_fade_percent">%d\u00A0%%</string>
     <string name="lock_screen_day">День за сегодня</string>
     <string name="lock_screen_summary_on">Время в сети, время офлайн и разблокировки за сегодня</string>
+    <string name="lock_screen_night">Луна ночью</string>
+    <string name="lock_screen_night_summary">Включённый всегда экран перестаёт обновляться и прячет время под луной, так он меньше тратит батарею</string>
+    <string name="lock_screen_night_start">Начало ночи</string>
+    <string name="lock_screen_night_end">Конец ночи</string>
+    <string name="lock_screen_night_next_day">Следующего дня</string>
+    <string name="lock_screen_night_empty">Совпадает с началом, ночи нет</string>
     <string name="lock_screen_shows_picture">картинка</string>
     <string name="lock_screen_shows_clock">часы</string>
     <string name="lock_screen_shows_day">день</string>
