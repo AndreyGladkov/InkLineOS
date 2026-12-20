@@ -1,5 +1,5 @@
 set -e
-W=/work/img-v44
+W=/work/img-v50
 mkdir -p $W && cd $W && rm -f public.img public-no-ink.img own.img
 cp ~/lineage-23.2/out/target/product/generic_arm64/system.img system.img
 python3 ~/lineage-23.2/external/avb/avbtool.py erase_footer --image system.img
@@ -15,7 +15,7 @@ patch public
 patch public-no-ink --without-ink-apps
 
 cp public.img own.img
-cp /work/img-v43/adbkey.pub .
+cp /work/img-v45/adbkey.pub .
 e2fsck -fy own.img >/dev/null 2>&1 || true; resize2fs own.img 3500M >/dev/null 2>&1
 mkdir -p m; sudo mount -o loop own.img m
 sudo mkdir -p m/system/product/etc/security
