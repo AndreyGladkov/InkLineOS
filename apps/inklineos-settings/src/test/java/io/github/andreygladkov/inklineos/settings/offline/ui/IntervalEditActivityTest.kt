@@ -1,16 +1,15 @@
 package io.github.andreygladkov.inklineos.settings.offline.ui
 
-import android.app.Activity
 import android.app.Application
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import io.github.andreygladkov.ink.A9_QUALIFIERS
 import io.github.andreygladkov.ink.contentRoot
 import io.github.andreygladkov.ink.find
+import io.github.andreygladkov.ink.typeDigits
 import io.github.andreygladkov.ink.ui.InkButton
 import io.github.andreygladkov.ink.ui.InkEditText
 import io.github.andreygladkov.ink.ui.InkTextView
-import io.github.andreygladkov.ink.ui.InkTimeActivity
 import io.github.andreygladkov.inklineos.settings.offline.OfflineInterval
 import io.github.andreygladkov.inklineos.settings.offline.offlineController
 import java.time.DayOfWeek
@@ -22,7 +21,6 @@ import kotlin.test.assertTrue
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -89,9 +87,10 @@ class IntervalEditActivityTest {
     private fun open(intent: Intent) = Robolectric.buildActivity(IntervalEditActivity::class.java, intent).setup().get()
 
     private fun chooseTime(activity: IntervalEditActivity, shown: String, time: LocalTime) {
-        button(activity, shown).performClick()
-        val picker = shadowOf(activity).nextStartedActivityForResult
-        shadowOf(activity).receiveResult(picker.intent, Activity.RESULT_OK, InkTimeActivity.intent(context, "", time))
+        val button = button(activity, shown)
+        button.performClick()
+        contentRoot(activity).typeDigits("%02d%02d".format(time.hour, time.minute))
+        button.performClick()
     }
 
     private fun back(activity: IntervalEditActivity) = contentRoot(activity).find<InkButton>().single { it.contentDescription == "Назад" }.performClick()

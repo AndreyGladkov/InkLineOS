@@ -17,8 +17,8 @@ import io.github.andreygladkov.ink.ui.InkButtonRow
 import io.github.andreygladkov.ink.ui.InkEditText
 import io.github.andreygladkov.ink.ui.InkHeader
 import io.github.andreygladkov.ink.ui.InkTextView
-import io.github.andreygladkov.ink.ui.InkTimeActivity
 import io.github.andreygladkov.ink.ui.InkWindow
+import io.github.andreygladkov.ink.ui.InlinePickers
 import io.github.andreygladkov.ink.ui.addSection
 import io.github.andreygladkov.ink.ui.confirmBeforeAction
 import io.github.andreygladkov.inklineos.settings.R
@@ -30,6 +30,7 @@ import kotlin.math.roundToInt
 
 class IntervalEditActivity : AutosaveActivity() {
     private val controller get() = offlineController
+    private val pickers by lazy { InlinePickers(this, dp(GAP_DP)) }
     private var index: Int? = null
     private var start = DEFAULT_START
     private var end = DEFAULT_END
@@ -67,6 +68,7 @@ class IntervalEditActivity : AutosaveActivity() {
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         })
         showTimes()
+        pickers.restore(savedInstanceState)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -75,18 +77,7 @@ class IntervalEditActivity : AutosaveActivity() {
         outState.putLong(STATE_END, end.toSecondOfDay().toLong())
         outState.putIntArray(STATE_DAYS, days.map { it.value }.toIntArray())
         outState.putString(STATE_NAME, name)
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        @Suppress("DEPRECATION")
-        super.onActivityResult(requestCode, resultCode, data)
-        val chosen = InkTimeActivity.chosen(data).takeIf { resultCode == RESULT_OK } ?: return
-        when (requestCode) {
-            REQUEST_START -> start = chosen
-            REQUEST_END -> end = chosen
-        }
-        showTimes()
+        pickers.save(outState)
     }
 
     private fun header() = InkHeader.of(this, getString(if (index == null) R.string.new_interval else R.string.interval), ::leave)
@@ -104,11 +95,13 @@ class IntervalEditActivity : AutosaveActivity() {
             doAfterTextChanged { name = it.toString() }
         }, wide().apply { topMargin = dp(GAP_DP) })
         addSection(getString(R.string.interval_start))
-        startButton = timeButton(R.string.interval_start, REQUEST_START) { start }
+        startButton = timeButton(R.string.interval_start)
         addView(startButton, wide().apply { topMargin = dp(GAP_DP) })
+        addView(pickers.time(START, startButton, { start }) { start = it; showTimes() }, wide())
         addSection(getString(R.string.interval_end))
-        endButton = timeButton(R.string.interval_end, REQUEST_END) { end }
+        endButton = timeButton(R.string.interval_end)
         addView(endButton, wide().apply { topMargin = dp(GAP_DP) })
+        addView(pickers.time(END, endButton, { end }) { end = it; showTimes() }, wide())
         nextDay = InkTextView(this@IntervalEditActivity).apply {
             setText(R.string.interval_next_day)
             textScale = InkStyle.SECONDARY_SCALE
@@ -135,12 +128,9 @@ class IntervalEditActivity : AutosaveActivity() {
         }
     }
 
-    private fun timeButton(title: Int, request: Int, current: () -> LocalTime) = InkButton(this).apply {
+    private fun timeButton(title: Int) = InkButton(this).apply {
         gravity = Gravity.START or Gravity.CENTER_VERTICAL
-        setOnClickListener {
-            @Suppress("DEPRECATION")
-            startActivityForResult(InkTimeActivity.intent(this@IntervalEditActivity, getString(title), current()), request)
-        }
+        contentDescription = getString(title)
     }
 
     private fun dayButtons(): View {
@@ -168,6 +158,7 @@ class IntervalEditActivity : AutosaveActivity() {
     }
 
     override fun save(): Boolean {
+        if (!pickers.take()) return false
         if (shown() == opened) return true
         val problem = when {
             start == end -> R.string.interval_error_empty
@@ -183,7 +174,7 @@ class IntervalEditActivity : AutosaveActivity() {
         return true
     }
 
-    override fun shown() = listOf(start, end, days, name.trim())
+    override fun shown() = listOf(start, end, days, name.trim(), pickers.shown)
 
     private fun wide() = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
 
@@ -195,8 +186,8 @@ class IntervalEditActivity : AutosaveActivity() {
         private const val STATE_END = "end"
         private const val STATE_DAYS = "days"
         private const val STATE_NAME = "name"
-        private const val REQUEST_START = 1
-        private const val REQUEST_END = 2
+        private const val START = "start"
+        private const val END = "end"
         private const val PADDING_DP = 16f
         private const val GAP_DP = 8f
         private const val DAY_GAP_DP = 4f
