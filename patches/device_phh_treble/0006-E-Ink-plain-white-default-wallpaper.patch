@@ -1,0 +1,134 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrei Gladkov <3080207+AndreyGladkov@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 17:12:22 +0300
+Subject: [PATCH] E-Ink: plain white default wallpaper
+
+---
+ .../res/drawable-hdpi/default_wallpaper.png   | Bin 7756 -> 3275 bytes
+ .../res/drawable-nodpi/default_wallpaper.png  | Bin 7756 -> 3275 bytes
+ .../default_wallpaper.png                     | Bin 7756 -> 3275 bytes
+ .../default_wallpaper.png                     | Bin 7756 -> 3275 bytes
+ .../res/drawable-xhdpi/default_wallpaper.png  | Bin 7756 -> 3275 bytes
+ .../res/drawable-xxhdpi/default_wallpaper.png | Bin 7756 -> 3275 bytes
+ .../drawable-xxxhdpi/default_wallpaper.png    | Bin 7756 -> 3275 bytes
+ 7 files changed, 0 insertions(+), 0 deletions(-)
+
+diff --git a/bigme-eink/overlay/frameworks/base/core/res/res/drawable-hdpi/default_wallpaper.png b/bigme-eink/overlay/frameworks/base/core/res/res/drawable-hdpi/default_wallpaper.png
+index d22c0d686054a9bd55c1b0b96f29eeb186a505dc..83b9e97e3bfab421880adda342a95f96118c6b21 100644
+GIT binary patch
+literal 3275
+zcmeAS@N?(olHy`uVBq!ia0y~yV76djU@PDN3NTE$vi}DI1J5K+7srr_TW>EL@&b8>
+zH+)jRn{;FQ;WhzH%>psb0~QG~27D6iJ<K3{jPY?pAp;OYgke(07@<-JEMQU+>=0c*
+z9SmSyARRO^?ASzx0kxmFkV%jk4NORap+d?S4NO>G8VyWn_M>?*Gn&omUIC0|^U-Wh
+vwK{{UO_R}-Ihry@QzjqzJpkN|_J5Kq+WyK$$$fVL^-?@t{an^LB{Ts5c4H(q
+
+literal 7756
+zcmeAS@N?(olHy`uVBq!ia0y~yV76djU@PEY0*ct(EiVRAoCO|{Aes@3{Z)@#V_*<q
+z@N{tushIQTnxP<rg1`ZT9f$WnJ<eb)E5s_hJ3Wn&;X-j8I|IXqv?~k@i+ZFO9Hs;^
+zGjtebF)#$W@iHi!TEWQRB5BIdps|>ZK_GQh(P$8irh?IoFj^Lj7KfuX!f2&9+AbJv
+z8jZFNM;pkaeT30&(r8a{@OG9DJ)JWPIB@U@G!`&gV~y5WqczrOjWt?hjn-I$x5gT+
+zrABM1(OPP>mKv?4Mr)}NT}$05dmRCs&t*uMu>Y$`nTYFwDZm8b(<#M36eGmupUiIi
+S8@&7=BRpOGT-G@yGywp(!D52|
+
+diff --git a/bigme-eink/overlay/frameworks/base/core/res/res/drawable-nodpi/default_wallpaper.png b/bigme-eink/overlay/frameworks/base/core/res/res/drawable-nodpi/default_wallpaper.png
+index d22c0d686054a9bd55c1b0b96f29eeb186a505dc..83b9e97e3bfab421880adda342a95f96118c6b21 100644
+GIT binary patch
+literal 3275
+zcmeAS@N?(olHy`uVBq!ia0y~yV76djU@PDN3NTE$vi}DI1J5K+7srr_TW>EL@&b8>
+zH+)jRn{;FQ;WhzH%>psb0~QG~27D6iJ<K3{jPY?pAp;OYgke(07@<-JEMQU+>=0c*
+z9SmSyARRO^?ASzx0kxmFkV%jk4NORap+d?S4NO>G8VyWn_M>?*Gn&omUIC0|^U-Wh
+vwK{{UO_R}-Ihry@QzjqzJpkN|_J5Kq+WyK$$$fVL^-?@t{an^LB{Ts5c4H(q
+
+literal 7756
+zcmeAS@N?(olHy`uVBq!ia0y~yV76djU@PEY0*ct(EiVRAoCO|{Aes@3{Z)@#V_*<q
+z@N{tushIQTnxP<rg1`ZT9f$WnJ<eb)E5s_hJ3Wn&;X-j8I|IXqv?~k@i+ZFO9Hs;^
+zGjtebF)#$W@iHi!TEWQRB5BIdps|>ZK_GQh(P$8irh?IoFj^Lj7KfuX!f2&9+AbJv
+z8jZFNM;pkaeT30&(r8a{@OG9DJ)JWPIB@U@G!`&gV~y5WqczrOjWt?hjn-I$x5gT+
+zrABM1(OPP>mKv?4Mr)}NT}$05dmRCs&t*uMu>Y$`nTYFwDZm8b(<#M36eGmupUiIi
+S8@&7=BRpOGT-G@yGywp(!D52|
+
+diff --git a/bigme-eink/overlay/frameworks/base/core/res/res/drawable-sw600dp-nodpi/default_wallpaper.png b/bigme-eink/overlay/frameworks/base/core/res/res/drawable-sw600dp-nodpi/default_wallpaper.png
+index d22c0d686054a9bd55c1b0b96f29eeb186a505dc..83b9e97e3bfab421880adda342a95f96118c6b21 100644
+GIT binary patch
+literal 3275
+zcmeAS@N?(olHy`uVBq!ia0y~yV76djU@PDN3NTE$vi}DI1J5K+7srr_TW>EL@&b8>
+zH+)jRn{;FQ;WhzH%>psb0~QG~27D6iJ<K3{jPY?pAp;OYgke(07@<-JEMQU+>=0c*
+z9SmSyARRO^?ASzx0kxmFkV%jk4NORap+d?S4NO>G8VyWn_M>?*Gn&omUIC0|^U-Wh
+vwK{{UO_R}-Ihry@QzjqzJpkN|_J5Kq+WyK$$$fVL^-?@t{an^LB{Ts5c4H(q
+
+literal 7756
+zcmeAS@N?(olHy`uVBq!ia0y~yV76djU@PEY0*ct(EiVRAoCO|{Aes@3{Z)@#V_*<q
+z@N{tushIQTnxP<rg1`ZT9f$WnJ<eb)E5s_hJ3Wn&;X-j8I|IXqv?~k@i+ZFO9Hs;^
+zGjtebF)#$W@iHi!TEWQRB5BIdps|>ZK_GQh(P$8irh?IoFj^Lj7KfuX!f2&9+AbJv
+z8jZFNM;pkaeT30&(r8a{@OG9DJ)JWPIB@U@G!`&gV~y5WqczrOjWt?hjn-I$x5gT+
+zrABM1(OPP>mKv?4Mr)}NT}$05dmRCs&t*uMu>Y$`nTYFwDZm8b(<#M36eGmupUiIi
+S8@&7=BRpOGT-G@yGywp(!D52|
+
+diff --git a/bigme-eink/overlay/frameworks/base/core/res/res/drawable-sw720dp-nodpi/default_wallpaper.png b/bigme-eink/overlay/frameworks/base/core/res/res/drawable-sw720dp-nodpi/default_wallpaper.png
+index d22c0d686054a9bd55c1b0b96f29eeb186a505dc..83b9e97e3bfab421880adda342a95f96118c6b21 100644
+GIT binary patch
+literal 3275
+zcmeAS@N?(olHy`uVBq!ia0y~yV76djU@PDN3NTE$vi}DI1J5K+7srr_TW>EL@&b8>
+zH+)jRn{;FQ;WhzH%>psb0~QG~27D6iJ<K3{jPY?pAp;OYgke(07@<-JEMQU+>=0c*
+z9SmSyARRO^?ASzx0kxmFkV%jk4NORap+d?S4NO>G8VyWn_M>?*Gn&omUIC0|^U-Wh
+vwK{{UO_R}-Ihry@QzjqzJpkN|_J5Kq+WyK$$$fVL^-?@t{an^LB{Ts5c4H(q
+
+literal 7756
+zcmeAS@N?(olHy`uVBq!ia0y~yV76djU@PEY0*ct(EiVRAoCO|{Aes@3{Z)@#V_*<q
+z@N{tushIQTnxP<rg1`ZT9f$WnJ<eb)E5s_hJ3Wn&;X-j8I|IXqv?~k@i+ZFO9Hs;^
+zGjtebF)#$W@iHi!TEWQRB5BIdps|>ZK_GQh(P$8irh?IoFj^Lj7KfuX!f2&9+AbJv
+z8jZFNM;pkaeT30&(r8a{@OG9DJ)JWPIB@U@G!`&gV~y5WqczrOjWt?hjn-I$x5gT+
+zrABM1(OPP>mKv?4Mr)}NT}$05dmRCs&t*uMu>Y$`nTYFwDZm8b(<#M36eGmupUiIi
+S8@&7=BRpOGT-G@yGywp(!D52|
+
+diff --git a/bigme-eink/overlay/frameworks/base/core/res/res/drawable-xhdpi/default_wallpaper.png b/bigme-eink/overlay/frameworks/base/core/res/res/drawable-xhdpi/default_wallpaper.png
+index d22c0d686054a9bd55c1b0b96f29eeb186a505dc..83b9e97e3bfab421880adda342a95f96118c6b21 100644
+GIT binary patch
+literal 3275
+zcmeAS@N?(olHy`uVBq!ia0y~yV76djU@PDN3NTE$vi}DI1J5K+7srr_TW>EL@&b8>
+zH+)jRn{;FQ;WhzH%>psb0~QG~27D6iJ<K3{jPY?pAp;OYgke(07@<-JEMQU+>=0c*
+z9SmSyARRO^?ASzx0kxmFkV%jk4NORap+d?S4NO>G8VyWn_M>?*Gn&omUIC0|^U-Wh
+vwK{{UO_R}-Ihry@QzjqzJpkN|_J5Kq+WyK$$$fVL^-?@t{an^LB{Ts5c4H(q
+
+literal 7756
+zcmeAS@N?(olHy`uVBq!ia0y~yV76djU@PEY0*ct(EiVRAoCO|{Aes@3{Z)@#V_*<q
+z@N{tushIQTnxP<rg1`ZT9f$WnJ<eb)E5s_hJ3Wn&;X-j8I|IXqv?~k@i+ZFO9Hs;^
+zGjtebF)#$W@iHi!TEWQRB5BIdps|>ZK_GQh(P$8irh?IoFj^Lj7KfuX!f2&9+AbJv
+z8jZFNM;pkaeT30&(r8a{@OG9DJ)JWPIB@U@G!`&gV~y5WqczrOjWt?hjn-I$x5gT+
+zrABM1(OPP>mKv?4Mr)}NT}$05dmRCs&t*uMu>Y$`nTYFwDZm8b(<#M36eGmupUiIi
+S8@&7=BRpOGT-G@yGywp(!D52|
+
+diff --git a/bigme-eink/overlay/frameworks/base/core/res/res/drawable-xxhdpi/default_wallpaper.png b/bigme-eink/overlay/frameworks/base/core/res/res/drawable-xxhdpi/default_wallpaper.png
+index d22c0d686054a9bd55c1b0b96f29eeb186a505dc..83b9e97e3bfab421880adda342a95f96118c6b21 100644
+GIT binary patch
+literal 3275
+zcmeAS@N?(olHy`uVBq!ia0y~yV76djU@PDN3NTE$vi}DI1J5K+7srr_TW>EL@&b8>
+zH+)jRn{;FQ;WhzH%>psb0~QG~27D6iJ<K3{jPY?pAp;OYgke(07@<-JEMQU+>=0c*
+z9SmSyARRO^?ASzx0kxmFkV%jk4NORap+d?S4NO>G8VyWn_M>?*Gn&omUIC0|^U-Wh
+vwK{{UO_R}-Ihry@QzjqzJpkN|_J5Kq+WyK$$$fVL^-?@t{an^LB{Ts5c4H(q
+
+literal 7756
+zcmeAS@N?(olHy`uVBq!ia0y~yV76djU@PEY0*ct(EiVRAoCO|{Aes@3{Z)@#V_*<q
+z@N{tushIQTnxP<rg1`ZT9f$WnJ<eb)E5s_hJ3Wn&;X-j8I|IXqv?~k@i+ZFO9Hs;^
+zGjtebF)#$W@iHi!TEWQRB5BIdps|>ZK_GQh(P$8irh?IoFj^Lj7KfuX!f2&9+AbJv
+z8jZFNM;pkaeT30&(r8a{@OG9DJ)JWPIB@U@G!`&gV~y5WqczrOjWt?hjn-I$x5gT+
+zrABM1(OPP>mKv?4Mr)}NT}$05dmRCs&t*uMu>Y$`nTYFwDZm8b(<#M36eGmupUiIi
+S8@&7=BRpOGT-G@yGywp(!D52|
+
+diff --git a/bigme-eink/overlay/frameworks/base/core/res/res/drawable-xxxhdpi/default_wallpaper.png b/bigme-eink/overlay/frameworks/base/core/res/res/drawable-xxxhdpi/default_wallpaper.png
+index d22c0d686054a9bd55c1b0b96f29eeb186a505dc..83b9e97e3bfab421880adda342a95f96118c6b21 100644
+GIT binary patch
+literal 3275
+zcmeAS@N?(olHy`uVBq!ia0y~yV76djU@PDN3NTE$vi}DI1J5K+7srr_TW>EL@&b8>
+zH+)jRn{;FQ;WhzH%>psb0~QG~27D6iJ<K3{jPY?pAp;OYgke(07@<-JEMQU+>=0c*
+z9SmSyARRO^?ASzx0kxmFkV%jk4NORap+d?S4NO>G8VyWn_M>?*Gn&omUIC0|^U-Wh
+vwK{{UO_R}-Ihry@QzjqzJpkN|_J5Kq+WyK$$$fVL^-?@t{an^LB{Ts5c4H(q
+
+literal 7756
+zcmeAS@N?(olHy`uVBq!ia0y~yV76djU@PEY0*ct(EiVRAoCO|{Aes@3{Z)@#V_*<q
+z@N{tushIQTnxP<rg1`ZT9f$WnJ<eb)E5s_hJ3Wn&;X-j8I|IXqv?~k@i+ZFO9Hs;^
+zGjtebF)#$W@iHi!TEWQRB5BIdps|>ZK_GQh(P$8irh?IoFj^Lj7KfuX!f2&9+AbJv
+z8jZFNM;pkaeT30&(r8a{@OG9DJ)JWPIB@U@G!`&gV~y5WqczrOjWt?hjn-I$x5gT+
+zrABM1(OPP>mKv?4Mr)}NT}$05dmRCs&t*uMu>Y$`nTYFwDZm8b(<#M36eGmupUiIi
+S8@&7=BRpOGT-G@yGywp(!D52|
+
