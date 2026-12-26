@@ -15,11 +15,13 @@ import android.widget.ScrollView
 import io.github.andreygladkov.ink.eink.InkStyle
 import io.github.andreygladkov.ink.ui.DatePatterns
 import io.github.andreygladkov.ink.ui.InkButton
+import io.github.andreygladkov.ink.ui.InkChoiceRow
 import io.github.andreygladkov.ink.ui.InkHeader
 import io.github.andreygladkov.ink.ui.InkTextView
 import io.github.andreygladkov.ink.ui.InkWindow
 import io.github.andreygladkov.ink.ui.addSection
 import io.github.andreygladkov.inklineos.settings.R
+import io.github.andreygladkov.inklineos.settings.offline.DataOnLeaving
 import io.github.andreygladkov.inklineos.settings.offline.OfflineInterval
 import io.github.andreygladkov.inklineos.settings.offline.offlineController
 import io.github.andreygladkov.inklineos.settings.offline.widget.ResourceWords
@@ -36,6 +38,7 @@ class OfflineActivity : Activity() {
     private lateinit var status: SwitchRow
     private lateinit var details: InkTextView
     private lateinit var intervals: LinearLayout
+    private lateinit var wifi: SwitchRow
     private lateinit var location: SwitchRow
     private lateinit var bluetooth: SwitchRow
 
@@ -77,12 +80,26 @@ class OfflineActivity : Activity() {
         details = InkTextView(this@OfflineActivity)
         addView(details, wide())
         addSection(getString(R.string.mode_settings))
+        wifi = SwitchRow(this@OfflineActivity).apply {
+            setOnClickListener { controller.settings = controller.settings.copy(turnsOffWifi = !controller.settings.turnsOffWifi) }
+        }
+        addView(wifi, flushRowParams(this@OfflineActivity).apply { topMargin = dp(GAP_DP) })
         location = SwitchRow(this@OfflineActivity).apply {
             setOnClickListener { controller.settings = controller.settings.copy(turnsOffLocation = !controller.settings.turnsOffLocation) }
         }
         addView(location, flushRowParams(this@OfflineActivity).apply { topMargin = dp(GAP_DP) })
         bluetooth = SwitchRow(this@OfflineActivity).apply { setOnClickListener { toggleBluetooth() } }
         addView(bluetooth, flushRowParams(this@OfflineActivity).apply { topMargin = dp(GAP_DP) })
+        addView(InkChoiceRow(
+            this@OfflineActivity,
+            getString(R.string.data_on_leaving),
+            listOf(
+                DataOnLeaving.TURN_ON to getString(R.string.data_on_leaving_turn_on),
+                DataOnLeaving.AS_BEFORE to getString(R.string.data_on_leaving_as_before),
+                DataOnLeaving.LEAVE_OFF to getString(R.string.data_on_leaving_leave_off),
+            ),
+            controller.settings.dataOnLeaving,
+        ) { controller.settings = controller.settings.copy(dataOnLeaving = it) }, wide())
         addSection(getString(R.string.schedule))
         intervals = LinearLayout(this@OfflineActivity).apply { orientation = LinearLayout.VERTICAL }
         addView(intervals, wide())
@@ -112,6 +129,8 @@ class OfflineActivity : Activity() {
 
     private fun showSettings() {
         val settings = controller.settings
+        wifi.text = wifi.headedLines(getString(R.string.turns_off_wifi), getString(R.string.turned_back_on_summary))
+        wifi.isChecked = settings.turnsOffWifi
         location.text = location.headedLines(getString(R.string.turns_off_location), getString(R.string.turned_back_on_summary))
         location.isChecked = settings.turnsOffLocation
         bluetooth.text = bluetooth.headedLines(getString(R.string.turns_off_bluetooth), getString(R.string.turned_back_on_summary))

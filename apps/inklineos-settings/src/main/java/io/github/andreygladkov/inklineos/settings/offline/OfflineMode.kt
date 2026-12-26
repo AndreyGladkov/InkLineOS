@@ -17,8 +17,9 @@ enum class NetworkCommand { TURN_OFF, TURN_ON }
 data class Transition(val state: OfflineState, val command: NetworkCommand? = null)
 
 /**
- * The mode turns off Wi-Fi and mobile data. Leaving it turns on both rather than bringing back what was on
- * before, and the mode does not hold the network off: turning either on by hand ends it.
+ * The mode turns off mobile data, and Wi-Fi unless the user leaves Wi-Fi out of it. Leaving it turns on the Wi-Fi it
+ * turned off whether or not it was on before, and mobile data as [DataOnLeaving] says. The mode does not hold the
+ * network off: turning on by hand a switch it turned off ends it.
  */
 class OfflineMode(private val schedule: Schedule) {
     fun onScheduleTick(state: OfflineState, now: LocalDateTime): Transition {

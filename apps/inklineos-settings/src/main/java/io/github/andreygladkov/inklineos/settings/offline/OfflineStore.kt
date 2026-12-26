@@ -40,14 +40,28 @@ class OfflineStore(context: Context) {
         get() = OfflineSettings(
             turnsOffLocation = prefs.getBoolean(KEY_TURNS_OFF_LOCATION, false),
             turnsOffBluetooth = prefs.getBoolean(KEY_TURNS_OFF_BLUETOOTH, false),
+            turnsOffWifi = prefs.getBoolean(KEY_TURNS_OFF_WIFI, true),
+            dataOnLeaving = DataOnLeaving.entries.firstOrNull { it.name == prefs.getString(KEY_DATA_ON_LEAVING, null) } ?: DataOnLeaving.TURN_ON,
         )
         set(value) {
             prefs.edit {
                 remove(KEY_SETTINGS_KIND)
                 putBoolean(KEY_TURNS_OFF_LOCATION, value.turnsOffLocation)
                 putBoolean(KEY_TURNS_OFF_BLUETOOTH, value.turnsOffBluetooth)
+                putBoolean(KEY_TURNS_OFF_WIFI, value.turnsOffWifi)
+                putString(KEY_DATA_ON_LEAVING, value.dataOnLeaving.name)
             }
         }
+
+    val dataBeforeOffline: Boolean?
+        get() = if (prefs.contains(KEY_DATA_BEFORE_OFFLINE)) prefs.getBoolean(KEY_DATA_BEFORE_OFFLINE, true) else null
+
+    fun saveDataBeforeOffline(on: Boolean) = prefs.edit { putBoolean(KEY_DATA_BEFORE_OFFLINE, on) }
+
+    // Builds that did not record it turned Wi-Fi off with every mode.
+    val wifiOffByMode: Boolean get() = prefs.getBoolean(KEY_WIFI_OFF_BY_MODE, true)
+
+    fun saveWifiOffByMode(off: Boolean) = prefs.edit { putBoolean(KEY_WIFI_OFF_BY_MODE, off) }
 
     fun onlineToday(today: LocalDate): TimeToday = timeToday(ONLINE, today)
 
@@ -82,6 +96,10 @@ class OfflineStore(context: Context) {
         const val PARTIAL = "PARTIAL"
         const val KEY_TURNS_OFF_LOCATION = "turns_off_location"
         const val KEY_TURNS_OFF_BLUETOOTH = "turns_off_bluetooth"
+        const val KEY_DATA_ON_LEAVING = "data_on_leaving"
+        const val KEY_DATA_BEFORE_OFFLINE = "data_before_offline"
+        const val KEY_TURNS_OFF_WIFI = "turns_off_wifi"
+        const val KEY_WIFI_OFF_BY_MODE = "wifi_off_by_mode"
         const val KEY_LEAVES_AT = "leaves_at"
         const val KEY_SKIPPED_UNTIL = "schedule_skipped_until"
         const val KEY_INTERVALS = "intervals"
@@ -96,6 +114,8 @@ class OfflineStore(context: Context) {
 data class OfflineSettings(
     val turnsOffLocation: Boolean = false,
     val turnsOffBluetooth: Boolean = false,
+    val turnsOffWifi: Boolean = true,
+    val dataOnLeaving: DataOnLeaving = DataOnLeaving.TURN_ON,
 )
 
 /**

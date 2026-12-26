@@ -94,7 +94,7 @@ class OfflineController(
 
     private fun onNetworkChanged() {
         val current = network.switches
-        val turnedOn = current.turnedOnSince(switches)
+        val turnedOn = current.turnedOnSince(switches, countingWifi = store.wifiOffByMode)
         switches = current
         recordOnline()
         if (turnedOn) apply(mode().onNetworkTurnedOnByUser(store.state, now())) else changed()
@@ -111,8 +111,14 @@ class OfflineController(
     private fun apply(transition: Transition) {
         store.state = transition.state
         when (transition.command) {
-            NetworkCommand.TURN_OFF -> network.switchAll(on = false)
-            NetworkCommand.TURN_ON -> network.switchAll(on = true)
+            NetworkCommand.TURN_OFF -> {
+                val turnsOffWifi = store.settings.turnsOffWifi
+                store.saveDataBeforeOffline(network.switches.data)
+                store.saveWifiOffByMode(turnsOffWifi)
+                network.turnOff(wifi = turnsOffWifi)
+            }
+            NetworkCommand.TURN_ON ->
+                network.turnOn(wifi = store.wifiOffByMode, data = store.settings.dataOnLeaving.turnsOn(store.dataBeforeOffline))
             null -> Unit
         }
         changed()

@@ -13,9 +13,14 @@
     <string name="duration_minutes">%d\u00A0мин</string>
     <string name="duration_hours_minutes">%1$d\u00A0ч\u00A0%2$d\u00A0мин</string>
     <string name="mode_settings">Режим</string>
+    <string name="turns_off_wifi">Отключать Wi-Fi</string>
     <string name="turns_off_location">Отключать геолокацию</string>
     <string name="turns_off_bluetooth">Отключать Bluetooth</string>
     <string name="turned_back_on_summary">Пока включён офлайн, после выхода включается снова</string>
+    <string name="data_on_leaving">Мобильные данные после офлайна</string>
+    <string name="data_on_leaving_turn_on">Включать</string>
+    <string name="data_on_leaving_as_before">Как было</string>
+    <string name="data_on_leaving_leave_off">Не включать</string>
     <string name="schedule">Расписание</string>
     <string name="add_interval">Добавить интервал</string>
     <string name="no_intervals">Интервалов нет: режим включается только вручную</string>

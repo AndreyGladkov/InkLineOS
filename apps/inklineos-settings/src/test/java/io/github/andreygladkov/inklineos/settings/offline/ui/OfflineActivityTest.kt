@@ -18,6 +18,7 @@ import io.github.andreygladkov.ink.find
 import io.github.andreygladkov.ink.render
 import io.github.andreygladkov.ink.ui.InkButton
 import io.github.andreygladkov.ink.ui.InkTextView
+import io.github.andreygladkov.inklineos.settings.offline.DataOnLeaving
 import io.github.andreygladkov.inklineos.settings.offline.OfflineInterval
 import io.github.andreygladkov.inklineos.settings.offline.offlineController
 import io.github.andreygladkov.inklineos.settings.ui.SwitchRow
@@ -115,6 +116,42 @@ class OfflineActivityTest {
 
         row.performClick()
         assertFalse(context.offlineController.settings.turnsOffBluetooth)
+    }
+
+    @Test fun wifiCanBeLeftOutOfTheModeAndPutBack() {
+        val activity = Robolectric.buildActivity(OfflineActivity::class.java).setup().get()
+        val row = contentRoot(activity).find<SwitchRow>().single { it.text.startsWith("Отключать Wi-Fi") }
+        assertTrue(row.isChecked)
+
+        row.performClick()
+        assertFalse(context.offlineController.settings.turnsOffWifi)
+        assertFalse(row.isChecked)
+
+        row.performClick()
+        assertTrue(context.offlineController.settings.turnsOffWifi)
+    }
+
+    @Test fun theWaysOfBringingMobileDataBackFitTheirButtonsOnTheA9() {
+        val activity = Robolectric.buildActivity(OfflineActivity::class.java).setup().get()
+        val labels = listOf("Включать", "Как было", "Не включать")
+        val choices = contentRoot(activity).find<InkButton>().filter { it.text.toString() in labels }
+
+        assertEquals(labels.size, choices.size)
+        choices.forEach { assertEquals(0, it.layout.getEllipsisCount(0), it.text.toString()) }
+    }
+
+    @Test fun theChosenWayOfBringingMobileDataBackIsSavedAndShown() {
+        val activity = Robolectric.buildActivity(OfflineActivity::class.java).setup().get()
+        val choices = contentRoot(activity).find<InkButton>()
+        val turnOn = choices.single { it.text.toString() == "Включать" }
+        val leaveOff = choices.single { it.text.toString() == "Не включать" }
+        assertTrue(turnOn.isSelected)
+
+        leaveOff.performClick()
+
+        assertEquals(DataOnLeaving.LEAVE_OFF, context.offlineController.settings.dataOnLeaving)
+        assertTrue(leaveOff.isSelected)
+        assertFalse(turnOn.isSelected)
     }
 
     private fun ViewGroup.leftOf(view: View) = Rect().also { view.getDrawingRect(it) }.apply { offsetDescendantRectToMyCoords(view, this) }.left

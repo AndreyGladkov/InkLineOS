@@ -21,4 +21,10 @@ class NetworkSwitchesTest {
         assertFalse(NetworkSwitches(wifi = true, data = false).turnedOnSince(NetworkSwitches(wifi = true, data = false)))
         assertFalse(off.turnedOnSince(NetworkSwitches(wifi = true, data = true)))
     }
+
+    @Test
+    fun `wifi going on counts only while it is counted`() {
+        assertFalse(NetworkSwitches(wifi = true, data = false).turnedOnSince(off, countingWifi = false))
+        assertTrue(NetworkSwitches(wifi = true, data = true).turnedOnSince(off, countingWifi = false))
+    }
 }

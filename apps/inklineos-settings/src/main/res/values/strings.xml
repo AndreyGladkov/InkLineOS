@@ -14,9 +14,14 @@
     <string name="duration_minutes">%d\u00A0min</string>
     <string name="duration_hours_minutes">%1$d\u00A0h\u00A0%2$d\u00A0min</string>
     <string name="mode_settings">Mode</string>
+    <string name="turns_off_wifi">Turn off Wi-Fi</string>
     <string name="turns_off_location">Turn off location</string>
     <string name="turns_off_bluetooth">Turn off Bluetooth</string>
     <string name="turned_back_on_summary">While offline, then turned back on</string>
+    <string name="data_on_leaving">Mobile data after offline</string>
+    <string name="data_on_leaving_turn_on">Turn on</string>
+    <string name="data_on_leaving_as_before">As before</string>
+    <string name="data_on_leaving_leave_off">Leave off</string>
     <string name="schedule">Schedule</string>
     <string name="add_interval">Add interval</string>
     <string name="no_intervals">No intervals: the mode is turned on only by hand</string>

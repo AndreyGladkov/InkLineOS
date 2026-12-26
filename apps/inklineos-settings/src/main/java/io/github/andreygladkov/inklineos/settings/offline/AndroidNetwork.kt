@@ -18,7 +18,8 @@ import androidx.core.content.ContextCompat
 data class NetworkSwitches(val wifi: Boolean, val data: Boolean) {
     val online: Boolean get() = wifi || data
 
-    fun turnedOnSince(earlier: NetworkSwitches): Boolean = (wifi && !earlier.wifi) || (data && !earlier.data)
+    fun turnedOnSince(earlier: NetworkSwitches, countingWifi: Boolean = true): Boolean =
+        (countingWifi && wifi && !earlier.wifi) || (data && !earlier.data)
 }
 
 class AndroidNetwork(private val context: Context) {
@@ -31,9 +32,15 @@ class AndroidNetwork(private val context: Context) {
 
     // Android lets only system apps targeting Q and above switch Wi-Fi; this app is one.
     @Suppress("DEPRECATION")
-    fun switchAll(on: Boolean) {
-        wifiManager.isWifiEnabled = on
-        dataTelephony()?.setDataEnabledForReason(USER, on)
+    fun turnOff(wifi: Boolean) {
+        if (wifi) wifiManager.isWifiEnabled = false
+        dataTelephony()?.setDataEnabledForReason(USER, false)
+    }
+
+    @Suppress("DEPRECATION")
+    fun turnOn(wifi: Boolean, data: Boolean) {
+        if (wifi) wifiManager.isWifiEnabled = true
+        if (data) dataTelephony()?.setDataEnabledForReason(USER, true)
     }
 
     /**

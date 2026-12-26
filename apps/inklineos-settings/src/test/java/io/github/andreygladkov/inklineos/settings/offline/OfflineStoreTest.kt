@@ -10,6 +10,7 @@ import org.robolectric.RobolectricTestRunner
 import java.time.LocalDateTime
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
@@ -39,5 +40,41 @@ class OfflineStoreTest {
         assertTrue(store.state.on)
         assertFalse(prefs.contains("kind"))
         assertFalse(prefs.contains("settings_kind"))
+    }
+
+    @Test fun mobileDataIsTurnedOnUntilAnotherChoiceIsSaved() {
+        val store = OfflineStore(context)
+        assertEquals(DataOnLeaving.TURN_ON, store.settings.dataOnLeaving)
+
+        store.settings = store.settings.copy(dataOnLeaving = DataOnLeaving.LEAVE_OFF)
+
+        assertEquals(DataOnLeaving.LEAVE_OFF, OfflineStore(context).settings.dataOnLeaving)
+    }
+
+    @Test fun wifiIsTurnedOffWithTheModeUntilItIsLeftOut() {
+        val store = OfflineStore(context)
+        assertTrue(store.settings.turnsOffWifi)
+
+        store.settings = store.settings.copy(turnsOffWifi = false)
+
+        assertFalse(OfflineStore(context).settings.turnsOffWifi)
+    }
+
+    @Test fun aModeReadsAsHavingTurnedWifiOffUntilItRecordsOtherwise() {
+        val store = OfflineStore(context)
+        assertTrue(store.wifiOffByMode)
+
+        store.saveWifiOffByMode(false)
+
+        assertFalse(OfflineStore(context).wifiOffByMode)
+    }
+
+    @Test fun theDataSwitchBeforeOfflineIsUnknownUntilTheModeRecordsIt() {
+        val store = OfflineStore(context)
+        assertNull(store.dataBeforeOffline)
+
+        store.saveDataBeforeOffline(false)
+
+        assertEquals(false, OfflineStore(context).dataBeforeOffline)
     }
 }
