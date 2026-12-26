@@ -1,0 +1,560 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrei Gladkov <3080207+AndreyGladkov@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 10:36:34 +0300
+Subject: [PATCH] Tethering: share a split-tunnel VPN with traffic outside it
+ on the physical network
+
+Change-Id: If06474cd1e7ac9a53780f21e950533a47749a5ec
+---
+ Tethering/src/android/net/ip/IpServer.java    | 37 +++++++-
+ .../networkstack/tethering/Tethering.java     | 32 ++++++-
+ .../tethering/TetheringInterfaceUtils.java    | 14 ++-
+ .../tethering/UpstreamNetworkMonitor.java     | 42 +++++++-
+ .../tethering/util/InterfaceSet.java          | 59 ++++++++++--
+ .../unit/src/android/net/ip/IpServerTest.java | 36 ++++++-
+ .../TetheringInterfaceUtilsTest.java          | 95 +++++++++++++++++++
+ .../tethering/util/InterfaceSetTest.java      | 34 +++++++
+ 8 files changed, 331 insertions(+), 18 deletions(-)
+ create mode 100644 Tethering/tests/unit/src/com/android/networkstack/tethering/TetheringInterfaceUtilsTest.java
+
+diff --git a/Tethering/src/android/net/ip/IpServer.java b/Tethering/src/android/net/ip/IpServer.java
+index 783bff3..f12b258 100644
+--- a/Tethering/src/android/net/ip/IpServer.java
++++ b/Tethering/src/android/net/ip/IpServer.java
+@@ -111,6 +111,7 @@ import java.util.Arrays;
+ import java.util.Collection;
+ import java.util.Collections;
+ import java.util.HashSet;
++import java.util.LinkedHashSet;
+ import java.util.List;
+ import java.util.Objects;
+ import java.util.Random;
+@@ -1516,7 +1517,12 @@ public class IpServer extends StateMachineShim {
+                         cleanupUpstreamInterface(removed);
+                     }
+ 
+-                    final Set<String> added = upstreamInterfacesAdd(newUpstreamIfaceSet);
++                    final Set<String> moved = fallthroughInterfacesToMove(newUpstreamIfaceSet);
++                    for (String ifname : moved) {
++                        cleanupUpstreamInterface(ifname);
++                    }
++
++                    final Set<String> added = upstreamInterfacesAdd(newUpstreamIfaceSet, moved);
+                     // This makes the call to cleanupUpstream() in the error
+                     // path for any interface neatly cleanup all the interfaces.
+                     mUpstreamIfaceSet = newUpstreamIfaceSet;
+@@ -1576,11 +1582,34 @@ public class IpServer extends StateMachineShim {
+             return removed;
+         }
+ 
+-        private Set<String> upstreamInterfacesAdd(InterfaceSet newIfaces) {
+-            final HashSet<String> added = new HashSet<>(newIfaces.ifnames);
+-            if (mUpstreamIfaceSet != null) added.removeAll(mUpstreamIfaceSet.ifnames);
++        /** The new interfaces and {@code moved}, in the order their forwarding must be added. */
++        private Set<String> upstreamInterfacesAdd(InterfaceSet newIfaces, Set<String> moved) {
++            final Set<String> added = new LinkedHashSet<>();
++            for (String ifname : newIfaces.ifnames) {
++                if (mUpstreamIfaceSet == null || !mUpstreamIfaceSet.ifnames.contains(ifname)
++                        || moved.contains(ifname)) {
++                    added.add(ifname);
++                }
++            }
+             return added;
+         }
++
++        /**
++         * The kept fall-through interfaces whose forwarding must be removed and added again
++         * after the new interfaces they back up, to stay behind them.
++         */
++        private Set<String> fallthroughInterfacesToMove(InterfaceSet newIfaces) {
++            if (mUpstreamIfaceSet == null) return Collections.emptySet();
++            for (String ifname : newIfaces.ifnames) {
++                if (!newIfaces.fallthroughIfnames.contains(ifname)
++                        && !mUpstreamIfaceSet.ifnames.contains(ifname)) {
++                    final Set<String> kept = new LinkedHashSet<>(newIfaces.fallthroughIfnames);
++                    kept.retainAll(mUpstreamIfaceSet.ifnames);
++                    return kept;
++                }
++            }
++            return Collections.emptySet();
++        }
+     }
+ 
+     /**
+diff --git a/Tethering/src/com/android/networkstack/tethering/Tethering.java b/Tethering/src/com/android/networkstack/tethering/Tethering.java
+index df9df57..f3775e2 100644
+--- a/Tethering/src/com/android/networkstack/tethering/Tethering.java
++++ b/Tethering/src/com/android/networkstack/tethering/Tethering.java
+@@ -2150,17 +2150,21 @@ public class Tethering {
+ 
+         protected void setUpstreamNetwork(UpstreamNetworkState ns) {
+             InterfaceSet ifaces = null;
++            UpstreamNetworkState fallthrough = null;
+             if (ns != null) {
+                 // Find the interface with the default IPv4 route. It may be the
+                 // interface described by linkProperties, or one of the interfaces
+                 // stacked on top of it.
+                 mLog.i("Looking for default routes on: " + ns.linkProperties);
+-                ifaces = TetheringInterfaceUtils.getTetheringInterfaces(ns);
++                fallthrough = vpnFallthroughUpstream(ns);
++                ifaces = upstreamInterfaces(ns, fallthrough);
+                 mLog.i("Found upstream interface(s): " + ifaces);
+             }
+ 
+             if (ifaces != null) {
+-                setDnsForwarders(ns.network, ns.linkProperties);
++                final UpstreamNetworkState dns = (fallthrough != null
++                        && ns.linkProperties.getDnsServers().isEmpty()) ? fallthrough : ns;
++                setDnsForwarders(dns.network, dns.linkProperties);
+             }
+             notifyDownstreamsOfNewUpstreamIface(ifaces);
+             if (ns != null && pertainsToCurrentUpstream(ns)) {
+@@ -2172,6 +2176,23 @@ public class Tethering {
+             }
+         }
+ 
++        @Nullable
++        private UpstreamNetworkState vpnFallthroughUpstream(@NonNull UpstreamNetworkState ns) {
++            return TetheringInterfaceUtils.isVpn(ns)
++                    ? mUpstreamNetworkMonitor.getVpnFallthroughUpstream(ns)
++                    : null;
++        }
++
++        @Nullable
++        private InterfaceSet upstreamInterfaces(@NonNull UpstreamNetworkState ns,
++                @Nullable UpstreamNetworkState fallthrough) {
++            final InterfaceSet ifaces = TetheringInterfaceUtils.getTetheringInterfaces(ns);
++            return (ifaces != null)
++                    ? ifaces.withFallthrough(TetheringInterfaceUtils.getTetheringInterfaces(
++                            fallthrough))
++                    : null;
++        }
++
+         protected void setDnsForwarders(final Network network, final LinkProperties lp) {
+             // TODO: Set v4 and/or v6 DNS per available connectivity.
+             final Collection<InetAddress> dnses = lp.getDnsServers();
+@@ -2318,6 +2339,13 @@ public class Tethering {
+                         mNotificationUpdater.onUpstreamCapabilitiesChanged(ns.networkCapabilities);
+                     }
+                     handleNewUpstreamNetworkState(ns);
++                    // A VPN's capabilities change with the physical network under it, which is
++                    // where its tethered traffic falls through to.
++                    if (TetheringInterfaceUtils.isVpn(ns) && !Objects.equals(
++                            upstreamInterfaces(ns, vpnFallthroughUpstream(ns)),
++                            mCurrentUpstreamIfaceSet)) {
++                        chooseUpstreamType(false);
++                    }
+                     break;
+                 case UpstreamNetworkMonitor.EVENT_ON_LINKPROPERTIES:
+                     chooseUpstreamType(false);
+diff --git a/Tethering/src/com/android/networkstack/tethering/TetheringInterfaceUtils.java b/Tethering/src/com/android/networkstack/tethering/TetheringInterfaceUtils.java
+index 3974fa5..92bd7d6 100644
+--- a/Tethering/src/com/android/networkstack/tethering/TetheringInterfaceUtils.java
++++ b/Tethering/src/com/android/networkstack/tethering/TetheringInterfaceUtils.java
+@@ -16,6 +16,7 @@
+ 
+ package com.android.networkstack.tethering;
+ 
++import static android.net.NetworkCapabilities.NET_CAPABILITY_NOT_VPN;
+ import static android.net.NetworkCapabilities.TRANSPORT_CELLULAR;
+ import static android.net.NetworkCapabilities.TRANSPORT_TEST;
+ 
+@@ -49,12 +50,23 @@ public final class TetheringInterfaceUtils {
+         }
+ 
+         final LinkProperties lp = ns.linkProperties;
+-        final String if4 = getInterfaceForDestination(lp, INADDR_ANY);
++        String if4 = getInterfaceForDestination(lp, INADDR_ANY);
++        if (if4 == null && isVpn(ns) && lp != null && lp.hasIpv4Address()) {
++            // A split-tunnel VPN has no route to 0.0.0.0, but tethered traffic to its routes
++            // must still go through it.
++            if4 = lp.getInterfaceName();
++        }
+         final String if6 = getIPv6Interface(ns);
+ 
+         return (if4 == null && if6 == null) ? null : new InterfaceSet(if4, if6);
+     }
+ 
++    /** Whether {@code ns} is a VPN. */
++    public static boolean isVpn(@Nullable UpstreamNetworkState ns) {
++        return ns != null && ns.networkCapabilities != null
++                && !ns.networkCapabilities.hasCapability(NET_CAPABILITY_NOT_VPN);
++    }
++
+     /**
+      * Get the upstream interface for IPv6 tethering.
+      * @return null if there is no usable interface, or the interface name otherwise.
+diff --git a/Tethering/src/com/android/networkstack/tethering/UpstreamNetworkMonitor.java b/Tethering/src/com/android/networkstack/tethering/UpstreamNetworkMonitor.java
+index d7825da..249bde7 100644
+--- a/Tethering/src/com/android/networkstack/tethering/UpstreamNetworkMonitor.java
++++ b/Tethering/src/com/android/networkstack/tethering/UpstreamNetworkMonitor.java
+@@ -27,6 +27,7 @@ import static android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET;
+ import static android.net.NetworkCapabilities.NET_CAPABILITY_LOCAL_NETWORK;
+ import static android.net.NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED;
+ import static android.net.NetworkCapabilities.NET_CAPABILITY_NOT_VPN;
++import static android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED;
+ import static android.net.NetworkCapabilities.TRANSPORT_CELLULAR;
+ 
+ import android.content.Context;
+@@ -57,6 +58,7 @@ import com.android.networkstack.tethering.util.PrefixUtils;
+ 
+ import java.util.HashMap;
+ import java.util.HashSet;
++import java.util.List;
+ import java.util.Objects;
+ import java.util.Set;
+ 
+@@ -372,8 +374,7 @@ public class UpstreamNetworkMonitor {
+         if (isAllowedToUseVpnUpstreams()) {
+             if (mTetheringUpstreamVpn != null) {
+                 return mNetworkMap.get(mTetheringUpstreamVpn);
+-            } else if (Settings.Secure.getInt(mContext.getContentResolver(),
+-                    ALWAYS_ON_VPN_LOCKDOWN, 0) == 1) {
++            } else if (isVpnLockdown()) {
+                 return null;
+             }
+         }
+@@ -396,6 +397,43 @@ public class UpstreamNetworkMonitor {
+         return findFirstDunNetwork(mNetworkMap.values());
+     }
+ 
++    /**
++     * The physical network that tethered traffic through the VPN upstream {@code vpn} falls
++     * through to for destinations outside the VPN's routes, as the device's own traffic does.
++     * Null under VPN lockdown, which allows no traffic outside the VPN.
++     */
++    @Nullable
++    public UpstreamNetworkState getVpnFallthroughUpstream(@NonNull UpstreamNetworkState vpn) {
++        if (isVpnLockdown()) return null;
++        final List<Network> underlying = (vpn.networkCapabilities != null)
++                ? vpn.networkCapabilities.getUnderlyingNetworks()
++                : null;
++        if (underlying != null) {
++            for (Network network : underlying) {
++                final UpstreamNetworkState ns = mNetworkMap.get(network);
++                if (isPhysicalInternet(ns)) return ns;
++            }
++        }
++        UpstreamNetworkState cellular = null;
++        for (UpstreamNetworkState ns : mNetworkMap.values()) {
++            if (!isPhysicalInternet(ns) || !hasCapability(ns, NET_CAPABILITY_VALIDATED)) continue;
++            if (!isCellular(ns)) return ns;
++            if (cellular == null) cellular = ns;
++        }
++        return isCellularUpstreamPermitted() ? cellular : null;
++    }
++
++    private boolean isVpnLockdown() {
++        return Settings.Secure.getInt(mContext.getContentResolver(),
++                ALWAYS_ON_VPN_LOCKDOWN, 0) == 1;
++    }
++
++    private static boolean isPhysicalInternet(@Nullable UpstreamNetworkState ns) {
++        return ns != null && ns.linkProperties != null
++                && hasCapability(ns, NET_CAPABILITY_NOT_VPN)
++                && hasCapability(ns, NET_CAPABILITY_INTERNET);
++    }
++
+     /** Return local prefixes. */
+     public Set<IpPrefix> getLocalPrefixes() {
+         return (Set<IpPrefix>) mLocalPrefixes.clone();
+diff --git a/Tethering/src/com/android/networkstack/tethering/util/InterfaceSet.java b/Tethering/src/com/android/networkstack/tethering/util/InterfaceSet.java
+index 44573f8..1f6f2ab 100644
+--- a/Tethering/src/com/android/networkstack/tethering/util/InterfaceSet.java
++++ b/Tethering/src/com/android/networkstack/tethering/util/InterfaceSet.java
+@@ -16,8 +16,11 @@
+ 
+ package com.android.networkstack.tethering.util;
+ 
++import androidx.annotation.Nullable;
++
+ import java.util.Collections;
+-import java.util.HashSet;
++import java.util.LinkedHashSet;
++import java.util.Objects;
+ import java.util.Set;
+ import java.util.StringJoiner;
+ 
+@@ -26,27 +29,67 @@ import java.util.StringJoiner;
+  * @hide
+  */
+ public class InterfaceSet {
++    /** All the interfaces, the fall-through ones last. */
+     public final Set<String> ifnames;
++    /** The interfaces used only for destinations the others have no route for. */
++    public final Set<String> fallthroughIfnames;
+ 
+     public InterfaceSet(String... names) {
+-        final Set<String> nameSet = new HashSet<>();
++        this(namesOf(names), Collections.emptySet());
++    }
++
++    private InterfaceSet(Set<String> names, Set<String> fallthroughNames) {
++        final Set<String> all = new LinkedHashSet<>(names);
++        all.addAll(fallthroughNames);
++        ifnames = Collections.unmodifiableSet(all);
++        final Set<String> fallthrough = new LinkedHashSet<>(fallthroughNames);
++        fallthrough.removeAll(names);
++        fallthroughIfnames = Collections.unmodifiableSet(fallthrough);
++    }
++
++    private static Set<String> namesOf(String... names) {
++        final Set<String> nameSet = new LinkedHashSet<>();
+         for (String name : names) {
+             if (name != null) nameSet.add(name);
+         }
+-        ifnames = Collections.unmodifiableSet(nameSet);
++        return nameSet;
++    }
++
++    /**
++     * This set with {@code fallthrough}'s interfaces as fall-through ones. Tethered traffic tries
++     * the upstreams' routing tables in the order their forwarding was added, so the fall-through
++     * forwarding must be added after this set's.
++     */
++    public InterfaceSet withFallthrough(@Nullable InterfaceSet fallthrough) {
++        if (fallthrough == null) return this;
++        return new InterfaceSet(primaryIfnames(), fallthrough.ifnames);
++    }
++
++    private Set<String> primaryIfnames() {
++        final Set<String> primary = new LinkedHashSet<>(ifnames);
++        primary.removeAll(fallthroughIfnames);
++        return primary;
+     }
+ 
+     @Override
+     public String toString() {
+         final StringJoiner sj = new StringJoiner(",", "[", "]");
+-        for (String ifname : ifnames) sj.add(ifname);
+-        return sj.toString();
++        for (String ifname : primaryIfnames()) sj.add(ifname);
++        if (fallthroughIfnames.isEmpty()) return sj.toString();
++        final StringJoiner fallthrough = new StringJoiner(",", " then [", "]");
++        for (String ifname : fallthroughIfnames) fallthrough.add(ifname);
++        return sj.toString() + fallthrough;
+     }
+ 
+     @Override
+     public boolean equals(Object obj) {
+-        return obj != null
+-                && obj instanceof InterfaceSet
+-                && ifnames.equals(((InterfaceSet) obj).ifnames);
++        return obj instanceof InterfaceSet
++                && ifnames.equals(((InterfaceSet) obj).ifnames)
++                && fallthroughIfnames.equals(((InterfaceSet) obj).fallthroughIfnames);
++    }
++
++    @Override
++    public int hashCode() {
++        return Objects.hash(ifnames, fallthroughIfnames);
+     }
+ }
+diff --git a/Tethering/tests/unit/src/android/net/ip/IpServerTest.java b/Tethering/tests/unit/src/android/net/ip/IpServerTest.java
+index 8b01c47..313975c 100644
+--- a/Tethering/tests/unit/src/android/net/ip/IpServerTest.java
++++ b/Tethering/tests/unit/src/android/net/ip/IpServerTest.java
+@@ -575,6 +575,36 @@ public class IpServerTest {
+         verifyNoMoreInteractions(mCallback, mBpfCoordinator, mRoutingCoordinatorManager);
+     }
+ 
++    @Test
++    public void vpnWithFallthrough_isForwardedBeforeThePhysicalUpstream() throws Exception {
++        initTetheredStateMachine(TETHERING_WIFI, UPSTREAM_IFACE);
++
++        clearInvocations(mBpfCoordinator, mRoutingCoordinatorManager);
++        dispatchTetherConnectionChanged(new InterfaceSet(UPSTREAM_IFACE2)
++                .withFallthrough(new InterfaceSet(UPSTREAM_IFACE)));
++
++        final InOrder inOrder = inOrder(mRoutingCoordinatorManager);
++        inOrder.verify(mRoutingCoordinatorManager)
++                .removeInterfaceForward(IFACE_NAME, UPSTREAM_IFACE);
++        inOrder.verify(mRoutingCoordinatorManager).addInterfaceForward(IFACE_NAME, UPSTREAM_IFACE2);
++        inOrder.verify(mRoutingCoordinatorManager).addInterfaceForward(IFACE_NAME, UPSTREAM_IFACE);
++    }
++
++    @Test
++    public void droppingTheFallthrough_leavesTheVpnForwarding() throws Exception {
++        initTetheredStateMachine(TETHERING_WIFI, null);
++        dispatchTetherConnectionChanged(new InterfaceSet(UPSTREAM_IFACE2)
++                .withFallthrough(new InterfaceSet(UPSTREAM_IFACE)));
++
++        clearInvocations(mBpfCoordinator, mRoutingCoordinatorManager);
++        dispatchTetherConnectionChanged(new InterfaceSet(UPSTREAM_IFACE2));
++
++        verify(mRoutingCoordinatorManager).removeInterfaceForward(IFACE_NAME, UPSTREAM_IFACE);
++        verify(mRoutingCoordinatorManager, never())
++                .removeInterfaceForward(IFACE_NAME, UPSTREAM_IFACE2);
++        verify(mRoutingCoordinatorManager, never()).addInterfaceForward(IFACE_NAME, UPSTREAM_IFACE2);
++    }
++
+     @Test
+     public void handlesChangingUpstreamNatFailure() throws Exception {
+         initTetheredStateMachine(TETHERING_WIFI, UPSTREAM_IFACE);
+@@ -1074,7 +1104,11 @@ public class IpServerTest {
+     }
+ 
+     private void dispatchTetherConnectionChanged(String upstreamIface) {
+-        final InterfaceSet ifs = (upstreamIface != null) ? new InterfaceSet(upstreamIface) : null;
++        dispatchTetherConnectionChanged(
++                (upstreamIface != null) ? new InterfaceSet(upstreamIface) : null);
++    }
++
++    private void dispatchTetherConnectionChanged(InterfaceSet ifs) {
+         mIpServer.sendMessage(IpServer.CMD_TETHER_CONNECTION_CHANGED, ifs);
+         mLooper.dispatchAll();
+     }
+diff --git a/Tethering/tests/unit/src/com/android/networkstack/tethering/TetheringInterfaceUtilsTest.java b/Tethering/tests/unit/src/com/android/networkstack/tethering/TetheringInterfaceUtilsTest.java
+new file mode 100644
+index 0000000..6df6067
+--- /dev/null
++++ b/Tethering/tests/unit/src/com/android/networkstack/tethering/TetheringInterfaceUtilsTest.java
+@@ -0,0 +1,95 @@
++/*
++ * Copyright (C) 2026 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.networkstack.tethering;
++
++import static android.net.NetworkCapabilities.NET_CAPABILITY_NOT_VPN;
++import static android.net.NetworkCapabilities.TRANSPORT_CELLULAR;
++import static android.net.NetworkCapabilities.TRANSPORT_VPN;
++
++import static org.junit.Assert.assertEquals;
++import static org.junit.Assert.assertFalse;
++import static org.junit.Assert.assertNull;
++import static org.junit.Assert.assertTrue;
++
++import android.net.IpPrefix;
++import android.net.LinkAddress;
++import android.net.LinkProperties;
++import android.net.Network;
++import android.net.NetworkCapabilities;
++import android.net.RouteInfo;
++
++import androidx.test.filters.SmallTest;
++import androidx.test.runner.AndroidJUnit4;
++
++import com.android.networkstack.tethering.util.InterfaceSet;
++
++import org.junit.Test;
++import org.junit.runner.RunWith;
++
++@RunWith(AndroidJUnit4.class)
++@SmallTest
++public class TetheringInterfaceUtilsTest {
++    private static final NetworkCapabilities VPN = new NetworkCapabilities.Builder()
++            .addTransportType(TRANSPORT_VPN)
++            .removeCapability(NET_CAPABILITY_NOT_VPN)
++            .build();
++    private static final NetworkCapabilities CELLULAR = new NetworkCapabilities.Builder()
++            .addTransportType(TRANSPORT_CELLULAR)
++            .build();
++
++    private static UpstreamNetworkState upstream(NetworkCapabilities nc, String address,
++            String... routes) {
++        final LinkProperties lp = new LinkProperties();
++        lp.setInterfaceName("if0");
++        lp.addLinkAddress(new LinkAddress(address));
++        for (String route : routes) {
++            lp.addRoute(new RouteInfo(new IpPrefix(route), null, "if0", RouteInfo.RTN_UNICAST));
++        }
++        return new UpstreamNetworkState(lp, nc, new Network(100));
++    }
++
++    @Test
++    public void splitTunnelVpn_isTheIpv4Interface() {
++        assertEquals(new InterfaceSet("if0"), TetheringInterfaceUtils.getTetheringInterfaces(
++                upstream(VPN, "10.8.0.2/32", "192.168.50.0/24")));
++    }
++
++    @Test
++    public void fullTunnelVpn_isTheIpv4Interface() {
++        assertEquals(new InterfaceSet("if0"), TetheringInterfaceUtils.getTetheringInterfaces(
++                upstream(VPN, "10.8.0.2/32", "0.0.0.0/0")));
++    }
++
++    @Test
++    public void vpnWithoutIpv4_hasNoInterface() {
++        assertNull(TetheringInterfaceUtils.getTetheringInterfaces(
++                upstream(VPN, "fd00::2/128", "fd00::/64")));
++    }
++
++    @Test
++    public void physicalNetworkWithoutADefaultRoute_hasNoInterface() {
++        assertNull(TetheringInterfaceUtils.getTetheringInterfaces(
++                upstream(CELLULAR, "10.0.0.2/24", "192.168.50.0/24")));
++    }
++
++    @Test
++    public void isVpn_tellsVpnsFromPhysicalNetworks() {
++        assertTrue(TetheringInterfaceUtils.isVpn(upstream(VPN, "10.8.0.2/32")));
++        assertFalse(TetheringInterfaceUtils.isVpn(upstream(CELLULAR, "10.0.0.2/24")));
++        assertFalse(TetheringInterfaceUtils.isVpn(null));
++    }
++}
+diff --git a/Tethering/tests/unit/src/com/android/networkstack/tethering/util/InterfaceSetTest.java b/Tethering/tests/unit/src/com/android/networkstack/tethering/util/InterfaceSetTest.java
+index d52dc0f..02a2adb 100644
+--- a/Tethering/tests/unit/src/com/android/networkstack/tethering/util/InterfaceSetTest.java
++++ b/Tethering/tests/unit/src/com/android/networkstack/tethering/util/InterfaceSetTest.java
+@@ -26,6 +26,10 @@ import androidx.test.runner.AndroidJUnit4;
+ import org.junit.Test;
+ import org.junit.runner.RunWith;
+ 
++import java.util.ArrayList;
++import java.util.Arrays;
++import java.util.Collections;
++
+ @RunWith(AndroidJUnit4.class)
+ @SmallTest
+ public class InterfaceSetTest {
+@@ -58,4 +62,34 @@ public class InterfaceSetTest {
+         assertFalse(new InterfaceSet("if1", "if2").equals(new InterfaceSet("if1")));
+         assertFalse(new InterfaceSet().equals(null));
+     }
++
++    @Test
++    public void testWithFallthrough_putsTheFallthroughLast() {
++        final InterfaceSet set = new InterfaceSet("tun0")
++                .withFallthrough(new InterfaceSet("rmnet0", "tun0"));
++
++        assertEquals(Arrays.asList("tun0", "rmnet0"), new ArrayList<>(set.ifnames));
++        assertEquals(Collections.singleton("rmnet0"), set.fallthroughIfnames);
++        assertEquals("[tun0] then [rmnet0]", set.toString());
++    }
++
++    @Test
++    public void testWithFallthrough_ofNothing_isTheSameSet() {
++        final InterfaceSet set = new InterfaceSet("tun0").withFallthrough(null);
++
++        assertEquals(new InterfaceSet("tun0"), set);
++        assertTrue(set.fallthroughIfnames.isEmpty());
++    }
++
++    @Test
++    public void testEquals_tellsTheFallthroughApart() {
++        final InterfaceSet withFallthrough =
++                new InterfaceSet("tun0").withFallthrough(new InterfaceSet("rmnet0"));
++
++        assertFalse(new InterfaceSet("tun0", "rmnet0").equals(withFallthrough));
++        assertEquals(new InterfaceSet("tun0").withFallthrough(new InterfaceSet("rmnet0")),
++                withFallthrough);
++        assertEquals(new InterfaceSet("tun0").withFallthrough(new InterfaceSet("rmnet0"))
++                .hashCode(), withFallthrough.hashCode());
++    }
+ }
+-- 
+2.53.0
+
