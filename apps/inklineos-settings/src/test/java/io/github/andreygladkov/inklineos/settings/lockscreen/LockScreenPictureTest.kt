@@ -156,6 +156,100 @@ class LockScreenPictureTest {
         }
     }
 
+    @Test fun aPictureIsCutToFillTheScreenUntilAnotherFitIsChosen() {
+        val picture = LockScreenPicture(context, clock, dithers = false)
+        assertEquals(PictureFit.FILL, picture.fit)
+        picture.import(png(solid(1600, 900)))
+
+        assertEquals(0, grey(picture, 0.5f, 0.02f))
+    }
+
+    @Test fun aWholePictureLiesInTheMiddleOnWhitePaper() {
+        val picture = LockScreenPicture(context, clock, dithers = false)
+        picture.refit(PictureFit.CENTER)
+        picture.import(png(solid(1600, 900)))
+
+        assertEquals(255, grey(picture, 0.5f, 0.02f))
+        assertEquals(0, grey(picture, 0.5f, 0.5f))
+        assertEquals(255, grey(picture, 0.5f, 0.98f))
+    }
+
+    @Test fun aNewFitLaysTheKeptPictureAgainUnderANewToken() {
+        val picture = LockScreenPicture(context, clock, dithers = false)
+        picture.import(png(solid(1600, 900)))
+        picture.refit(PictureFit.CENTER)
+
+        assertEquals(PictureFit.CENTER, LockScreenPicture(context).fit)
+        assertEquals(NOW + 1, picture.token)
+        assertEquals(255, grey(picture, 0.5f, 0.02f))
+    }
+
+    @Test fun underTheClockThePictureStartsBelowItAndRisesWhenTheClockGoes() {
+        val picture = LockScreenPicture(context, clock, dithers = false)
+        picture.refit(PictureFit.UNDER_CLOCK)
+        picture.import(png(solid(100, 200)))
+        assertEquals(255, grey(picture, 0.5f, 0.40f))
+        assertEquals(0, grey(picture, 0.5f, 0.44f))
+
+        LockScreenSummary(context).isEnabled = false
+        picture.relay()
+        assertEquals(255, grey(picture, 0.5f, 0.31f))
+        assertEquals(0, grey(picture, 0.5f, 0.40f))
+
+        picture.isClockShown = false
+        picture.relay()
+        assertEquals(0, grey(picture, 0.5f, 0.31f))
+    }
+
+    @Test fun aSwitchedOffPictureStaysOffWhenLaidAgain() {
+        val picture = LockScreenPicture(context, clock, dithers = false)
+        picture.import(png(solid(10, 20)))
+        picture.isShown = false
+        picture.refit(PictureFit.CENTER)
+
+        assertFalse(picture.isShown)
+        assertTrue(picture.isStored)
+    }
+
+    @Test fun aPictureFromBeforeOriginalsWereKeptIsLaidAgainFromThePictureAsItWasLaid() {
+        val picture = LockScreenPicture(context, clock, dithers = false)
+        picture.import(png(solid(1600, 900)))
+        picture.original.delete()
+        picture.refit(PictureFit.UNDER_CLOCK)
+
+        assertEquals(NOW + 1, picture.token)
+        assertEquals(255, grey(picture, 0.5f, 0.02f))
+        assertEquals(0, grey(picture, 0.5f, 0.6f))
+        picture.refit(PictureFit.FILL)
+        assertEquals(0, grey(picture, 0.5f, 0.02f))
+    }
+
+    @Test fun aLargePhotoIsKeptOnlyAsLargeAsItsFillNeeds() {
+        val picture = LockScreenPicture(context, clock, dithers = false)
+        picture.import(png(solid(4000, 3000)))
+
+        val kept = BitmapFactory.decodeFile(picture.original.path)
+        val screen = context.resources.displayMetrics
+        assertEquals(maxOf(screen.widthPixels, screen.heightPixels), kept.height)
+    }
+
+    @Test fun onlyAPictureClearOfTheClockGoesWithoutTheFade() {
+        val picture = LockScreenPicture(context, clock)
+        picture.fadePercent = 75
+        assertEquals(75, picture.appliedFadePercent)
+        picture.refit(PictureFit.CENTER)
+        assertEquals(75, picture.appliedFadePercent)
+        picture.refit(PictureFit.UNDER_CLOCK)
+        assertEquals(0, picture.appliedFadePercent)
+    }
+
+    private fun solid(width: Int, height: Int) = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLACK) }
+
+    private fun grey(picture: LockScreenPicture, x: Float, y: Float): Int {
+        val saved = BitmapFactory.decodeFile(picture.file.path)
+        return Color.red(saved.getPixel((saved.width * x).toInt(), (saved.height * y).toInt()))
+    }
+
     private fun png(bitmap: Bitmap): ImageDecoder.Source {
         val bytes = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
         return ImageDecoder.createSource(ByteBuffer.wrap(bytes))

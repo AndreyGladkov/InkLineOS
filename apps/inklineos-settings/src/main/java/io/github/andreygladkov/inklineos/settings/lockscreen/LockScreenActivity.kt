@@ -34,11 +34,12 @@ class LockScreenActivity : Activity() {
     private val summary by lazy { LockScreenSummary(this) }
     private val night by lazy { AodNight(this) }
     private val worker = Executors.newSingleThreadExecutor()
-    private var importing = false
-    private var importFailed = false
+    private var working = false
+    private var workFailed = false
     private lateinit var pictureRow: InkButton
     private lateinit var clockRow: SwitchRow
     private lateinit var summaryRow: SwitchRow
+    private lateinit var fitRow: View
     private lateinit var fadeRow: View
     private lateinit var nightRow: SwitchRow
     private lateinit var nightTimes: View
@@ -58,9 +59,19 @@ class LockScreenActivity : Activity() {
         clockRow = SwitchRow(this).apply {
             setOnClickListener {
                 picture.isClockShown = !picture.isClockShown
-                show()
+                relayUnderTheClock()
             }
         }
+        fitRow = InkChoiceRow(
+            this,
+            getString(R.string.lock_screen_fit),
+            listOf(
+                PictureFit.FILL to getString(R.string.lock_screen_fit_fill),
+                PictureFit.CENTER to getString(R.string.lock_screen_fit_center),
+                PictureFit.UNDER_CLOCK to getString(R.string.lock_screen_fit_under_clock),
+            ),
+            picture.fit,
+        ) { fit -> work("the picture laid as $fit") { picture.refit(fit) } }
         fadeRow = InkChoiceRow(
             this,
             getString(R.string.lock_screen_fade),
@@ -70,7 +81,7 @@ class LockScreenActivity : Activity() {
         summaryRow = SwitchRow(this).apply {
             setOnClickListener {
                 summary.isEnabled = !summary.isEnabled
-                show()
+                relayUnderTheClock()
             }
         }
         nightRow = SwitchRow(this).apply {
@@ -113,6 +124,7 @@ class LockScreenActivity : Activity() {
             textScale = InkStyle.SECONDARY_SCALE
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         addView(pictureRow, flushRowParams(this@LockScreenActivity))
+        addView(fitRow, wide())
         addView(clockRow, flushRowParams(this@LockScreenActivity))
         addView(fadeRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         addView(summaryRow, flushRowParams(this@LockScreenActivity))
@@ -152,7 +164,7 @@ class LockScreenActivity : Activity() {
     }
 
     private fun choose() {
-        if (importing) return
+        if (working) return
         @Suppress("DEPRECATION")
         startActivityForResult(Intent(this, PictureChoiceActivity::class.java), REQUEST_CHOICE)
     }
@@ -173,22 +185,28 @@ class LockScreenActivity : Activity() {
         }
     }
 
-    private fun import(name: String, crisp: Boolean, source: () -> ImageDecoder.Source) {
-        importing = true
-        importFailed = false
-        show()
+    private fun relayUnderTheClock() =
+        if (picture.fit == PictureFit.UNDER_CLOCK) work("the picture under the clock") { picture.relay() } else show()
+
+    private fun import(name: String, crisp: Boolean, source: () -> ImageDecoder.Source) =
         // The picker grants the read only while this activity lives, so the picture is copied at once.
+        work(name) { picture.import(source(), crisp) }
+
+    private fun work(name: String, task: () -> Unit) {
+        working = true
+        workFailed = false
+        show()
         worker.execute {
             val failed = try {
-                picture.import(source(), crisp)
+                task()
                 false
             } catch (e: Exception) {
-                Log.w(TAG, "Could not import $name", e)
+                Log.w(TAG, "Could not lay $name", e)
                 true
             }
             runOnUiThread {
-                importing = false
-                importFailed = failed
+                working = false
+                workFailed = failed
                 if (!isDestroyed) show()
             }
         }
@@ -196,8 +214,8 @@ class LockScreenActivity : Activity() {
 
     private fun show() {
         val state = when {
-            importing -> R.string.lock_screen_picture_importing
-            importFailed -> R.string.lock_screen_picture_failed
+            working -> R.string.lock_screen_picture_importing
+            workFailed -> R.string.lock_screen_picture_failed
             picture.isSet -> R.string.lock_screen_picture_set
             picture.isStored -> R.string.lock_screen_picture_off
             else -> R.string.lock_screen_picture_none
@@ -205,7 +223,8 @@ class LockScreenActivity : Activity() {
         pictureRow.text = pictureRow.headedLines(getString(R.string.lock_screen_picture), getString(state))
         clockRow.text = clockRow.headedLines(getString(R.string.lock_screen_clock), getString(R.string.lock_screen_clock_summary))
         clockRow.isChecked = picture.isClockShown
-        fadeRow.visibility = if (picture.isSet && picture.isClockShown) View.VISIBLE else View.GONE
+        fitRow.visibility = if (picture.isSet) View.VISIBLE else View.GONE
+        fadeRow.visibility = if (picture.isSet && picture.isClockShown && picture.fit != PictureFit.UNDER_CLOCK) View.VISIBLE else View.GONE
         summaryRow.text = summaryRow.headedLines(getString(R.string.lock_screen_day), getString(R.string.lock_screen_summary_on))
         summaryRow.isChecked = summary.isEnabled
         nightRow.text = nightRow.headedLines(getString(R.string.lock_screen_night), getString(R.string.lock_screen_night_summary))

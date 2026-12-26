@@ -53,7 +53,7 @@
     <string name="handle_hold_millis">%d\u00A0ms</string>
     <string name="handle_hold_gestures_only">Works only with gesture navigation</string>
     <string name="lock_screen">Lock screen</string>
-    <string name="lock_screen_explanation">What the lock screen and the always-on display show. A picture of your own is turned gray and cut to the screen.</string>
+    <string name="lock_screen_explanation">What the lock screen and the always-on display show. A picture of your own is turned gray.</string>
     <string name="lock_screen_picture">Picture</string>
     <string name="lock_screen_picture_none">None, white paper</string>
     <string name="lock_screen_picture_set">Chosen, tap to replace</string>
@@ -65,6 +65,10 @@
     <string name="lock_screen_picture_off">Off, white paper</string>
     <string name="lock_screen_picture_shown">Show the picture</string>
     <string name="lock_screen_picture_shown_summary">A switched-off picture is kept</string>
+    <string name="lock_screen_fit">Picture on the screen</string>
+    <string name="lock_screen_fit_fill">Fill</string>
+    <string name="lock_screen_fit_center">Centered</string>
+    <string name="lock_screen_fit_under_clock">Under clock</string>
     <string name="lock_screen_clock">Clock</string>
     <string name="lock_screen_clock_summary">Time, date and notification icons</string>
     <string name="lock_screen_fade">Fade under the clock</string>

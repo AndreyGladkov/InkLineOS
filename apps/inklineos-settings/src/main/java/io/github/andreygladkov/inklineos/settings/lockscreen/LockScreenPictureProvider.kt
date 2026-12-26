@@ -24,7 +24,7 @@ class LockScreenPictureProvider : ContentProvider() {
         require(MATCHER.match(uri) == MATCH_STATE) { "Unknown $uri" }
         val picture = LockScreenPicture(requireNotNull(context))
         return MatrixCursor(arrayOf(COLUMN_TOKEN, COLUMN_CLOCK_SHOWN, COLUMN_FADE_PERCENT)).apply {
-            addRow(arrayOf<Any>(picture.token, if (picture.isClockShown) 1 else 0, picture.fadePercent))
+            addRow(arrayOf<Any>(picture.token, if (picture.isClockShown) 1 else 0, picture.appliedFadePercent))
         }
     }
 

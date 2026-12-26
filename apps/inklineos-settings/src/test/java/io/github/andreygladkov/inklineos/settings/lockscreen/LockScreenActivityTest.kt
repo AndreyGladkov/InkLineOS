@@ -69,6 +69,59 @@ class LockScreenActivityTest {
         assertTrue(fadeChoices().none { it.isShown })
     }
 
+    @Test fun thePictureIsLaidOnTheScreenAsChosenAndClearOfTheClockGoesWithoutTheFade() {
+        val controller = Robolectric.buildActivity(LockScreenActivity::class.java).setup()
+        val root = contentRoot(controller.get())
+        val labels = listOf("Весь экран", "По центру", "Под часами")
+        val fits = { root.find<InkButton>().filter { it.text.toString() in labels } }
+        assertTrue(fits().none { it.isShown })
+
+        LockScreenPicture(context).import(ImageDecoder.createSource(context.resources, LockScreenPresets.all.first()), crisp = true)
+        controller.pause().resume()
+        assertEquals(labels, fits().filter { it.isShown }.map { it.text.toString() })
+        assertTrue(fits().single { it.text.toString() == "Весь экран" }.isSelected)
+        val token = LockScreenPicture(context).token
+
+        fits().single { it.text.toString() == "Под часами" }.performClick()
+        awaitImport(root.find<InkButton>().single { it.text.startsWith("Картинка") })
+        assertEquals(PictureFit.UNDER_CLOCK, LockScreenPicture(context).fit)
+        assertTrue(LockScreenPicture(context).token > token)
+        assertTrue(root.find<InkButton>().none { it.text.endsWith("%") && it.isShown })
+        assertPureBlackAndWhite(render(root))
+    }
+
+    @Test fun theWaysOfLayingThePictureFitTheirButtonsOnTheA9() {
+        LockScreenPicture(context).import(ImageDecoder.createSource(context.resources, LockScreenPresets.all.first()), crisp = true)
+        val root = contentRoot(Robolectric.buildActivity(LockScreenActivity::class.java).setup().get())
+        val labels = listOf("Весь экран", "По центру", "Под часами")
+        val fits = root.find<InkButton>().filter { it.text.toString() in labels }
+
+        assertEquals(labels.size, fits.size)
+        fits.forEach { assertEquals(0, it.layout.getEllipsisCount(0), it.text.toString()) }
+    }
+
+    @Test fun switchingTheClockLaysAPictureUnderItAgain() {
+        LockScreenPicture(context).import(ImageDecoder.createSource(context.resources, LockScreenPresets.all.first()), crisp = true)
+        LockScreenPicture(context).refit(PictureFit.UNDER_CLOCK)
+        val token = LockScreenPicture(context).token
+        val root = contentRoot(Robolectric.buildActivity(LockScreenActivity::class.java).setup().get())
+
+        root.find<SwitchRow>().single { it.text.startsWith("Часы") }.performClick()
+        awaitImport(root.find<InkButton>().single { it.text.startsWith("Картинка") })
+        assertTrue(LockScreenPicture(context).token > token)
+    }
+
+    @Test fun switchingTheDayLaysAPictureUnderTheClockAgain() {
+        LockScreenPicture(context).import(ImageDecoder.createSource(context.resources, LockScreenPresets.all.first()), crisp = true)
+        LockScreenPicture(context).refit(PictureFit.UNDER_CLOCK)
+        val token = LockScreenPicture(context).token
+        val root = contentRoot(Robolectric.buildActivity(LockScreenActivity::class.java).setup().get())
+
+        root.find<SwitchRow>().single { it.text.startsWith("День") }.performClick()
+        awaitImport(root.find<InkButton>().single { it.text.startsWith("Картинка") })
+        assertTrue(LockScreenPicture(context).token > token)
+    }
+
     @Test fun thePictureRowAsksWhereThePictureComesFrom() {
         val activity = Robolectric.buildActivity(LockScreenActivity::class.java).setup().get()
         contentRoot(activity).find<InkButton>().single { it.text.startsWith("Картинка") }.performClick()

@@ -53,6 +53,11 @@ class LockScreenPictureProviderTest {
         assertEquals(25, fadePercent())
     }
 
+    @Test fun aPictureUnderTheClockIsServedWithoutTheFade() {
+        LockScreenPicture(context).refit(PictureFit.UNDER_CLOCK)
+        assertEquals(0, fadePercent())
+    }
+
     @Test fun thePictureCannotBeOpenedForWriting() {
         assertFailsWith<IllegalArgumentException> { provider.openFile(LockScreenPictureProvider.IMAGE, "rw") }
     }

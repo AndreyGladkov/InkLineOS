@@ -51,7 +51,7 @@
     <string name="handle_hold_millis">%d\u00A0мс</string>
     <string name="handle_hold_gestures_only">Работает только с навигацией жестами</string>
     <string name="lock_screen">Экран блокировки</string>
-    <string name="lock_screen_explanation">Что показывают экран блокировки и включённый всегда экран. Своя картинка становится серой и обрезается по экрану.</string>
+    <string name="lock_screen_explanation">Что показывают экран блокировки и включённый всегда экран. Своя картинка становится серой.</string>
     <string name="lock_screen_picture">Картинка</string>
     <string name="lock_screen_picture_none">Нет, белая бумага</string>
     <string name="lock_screen_picture_set">Выбрана, нажмите, чтобы заменить</string>
@@ -63,6 +63,10 @@
     <string name="lock_screen_picture_off">Выключена, белая бумага</string>
     <string name="lock_screen_picture_shown">Показывать картинку</string>
     <string name="lock_screen_picture_shown_summary">Выключенная картинка сохранится</string>
+    <string name="lock_screen_fit">Картинка на экране</string>
+    <string name="lock_screen_fit_fill">Весь экран</string>
+    <string name="lock_screen_fit_center">По центру</string>
+    <string name="lock_screen_fit_under_clock">Под часами</string>
     <string name="lock_screen_clock">Часы</string>
     <string name="lock_screen_clock_summary">Время, дата и значки уведомлений</string>
     <string name="lock_screen_fade">Осветление под часами</string>
