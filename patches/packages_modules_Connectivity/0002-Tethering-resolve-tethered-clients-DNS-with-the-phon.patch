@@ -1,0 +1,664 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrei Gladkov <3080207+AndreyGladkov@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 21:43:40 +0300
+Subject: [PATCH] Tethering: resolve tethered clients' DNS with the phone's
+ Private DNS
+
+---
+ .../tethering/TetheredDnsForwarder.java       | 236 ++++++++++++++++++
+ .../networkstack/tethering/Tethering.java     |  11 +-
+ .../tethering/TetheringDependencies.java      |  13 +
+ Tethering/tests/unit/AndroidManifest.xml      |   1 +
+ .../tethering/TetheredDnsForwarderTest.java   | 233 +++++++++++++++++
+ .../networkstack/tethering/TetheringTest.java |  33 +++
+ 6 files changed, 526 insertions(+), 1 deletion(-)
+ create mode 100644 Tethering/src/com/android/networkstack/tethering/TetheredDnsForwarder.java
+ create mode 100644 Tethering/tests/unit/src/com/android/networkstack/tethering/TetheredDnsForwarderTest.java
+
+diff --git a/Tethering/src/com/android/networkstack/tethering/TetheredDnsForwarder.java b/Tethering/src/com/android/networkstack/tethering/TetheredDnsForwarder.java
+new file mode 100644
+index 0000000..d658a5b
+--- /dev/null
++++ b/Tethering/src/com/android/networkstack/tethering/TetheredDnsForwarder.java
+@@ -0,0 +1,236 @@
++/*
++ * Copyright (C) 2026 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.networkstack.tethering;
++
++import android.net.DnsResolver;
++import android.net.Network;
++import android.util.Log;
++
++import androidx.annotation.NonNull;
++import androidx.annotation.Nullable;
++
++import java.io.IOException;
++import java.net.DatagramPacket;
++import java.net.DatagramSocket;
++import java.net.InetAddress;
++import java.net.InetSocketAddress;
++import java.net.SocketAddress;
++import java.util.Arrays;
++import java.util.concurrent.Executor;
++import java.util.concurrent.Executors;
++import java.util.function.Consumer;
++
++/**
++ * Answers the queries dnsmasq forwards for tethered clients with the system resolver of the
++ * upstream network, so they get the phone's Private DNS instead of plain DNS to the upstream's
++ * servers, which some networks answer with spoofed replies.
++ *
++ * <p>Only UDP is served. netd gives dnsmasq servers on port 53 only, and dnsmasq listens for TCP
++ * on the wildcard address of that port, which Linux refuses to share with a TCP listener of
++ * another user on one address even with SO_REUSEADDR: dnsmasq would fail to start. Answers too
++ * large for the query's UDP size are truncated, as RFC 1035 asks.
++ */
++public class TetheredDnsForwarder {
++    private static final String TAG = TetheredDnsForwarder.class.getSimpleName();
++    private static final int MAX_MESSAGE_SIZE = 65535;
++    private static final int HEADER_SIZE = 12;
++    private static final int RCODE_SERVFAIL = 2;
++    private static final int TYPE_OPT = 41;
++    private static final int MIN_UDP_SIZE = 512;
++
++    /** Resolves one raw DNS query on a network. */
++    public interface Resolver {
++        /** Calls exactly one of {@code onAnswer} or {@code onFailure}. */
++        void query(@NonNull Network network, @NonNull byte[] query,
++                @NonNull Consumer<byte[]> onAnswer, @NonNull Runnable onFailure);
++    }
++
++    private final InetSocketAddress mAddress;
++    private final Resolver mResolver;
++    @Nullable private volatile Network mUpstream;
++    @Nullable private DatagramSocket mUdp;
++
++    public TetheredDnsForwarder(@NonNull InetSocketAddress address, @NonNull Resolver resolver) {
++        mAddress = address;
++        mResolver = resolver;
++    }
++
++    /** The system resolver, which applies Private DNS to every query it sends. */
++    public static Resolver systemResolver() {
++        final Executor answers = Executors.newSingleThreadExecutor();
++        return (network, query, onAnswer, onFailure) -> DnsResolver.getInstance().rawQuery(
++                network, query, DnsResolver.FLAG_EMPTY, answers, null,
++                new DnsResolver.Callback<byte[]>() {
++                    @Override
++                    public void onAnswer(@NonNull byte[] answer, int rcode) {
++                        onAnswer.accept(answer);
++                    }
++
++                    @Override
++                    public void onError(@NonNull DnsResolver.DnsException error) {
++                        Log.w(TAG, "Query failed", error);
++                        onFailure.run();
++                    }
++                });
++    }
++
++    /** Binds the forwarder; returns false if it could not, leaving nothing open. */
++    public synchronized boolean start() {
++        if (isRunning()) return true;
++        try {
++            // dnsmasq listens on the wildcard address with SO_REUSEADDR, so this socket must set
++            // it too to bind the same port on one loopback address.
++            mUdp = new DatagramSocket(null);
++            mUdp.setReuseAddress(true);
++            mUdp.bind(mAddress);
++        } catch (IOException e) {
++            Log.e(TAG, "Cannot listen on " + mAddress, e);
++            stop();
++            return false;
++        }
++        final DatagramSocket udp = mUdp;
++        final Thread thread = new Thread(() -> serveUdp(udp), TAG);
++        thread.setDaemon(true);
++        thread.start();
++        return true;
++    }
++
++    /** Closes the socket; queries still being resolved are dropped. */
++    public synchronized void stop() {
++        if (mUdp != null) mUdp.close();
++        mUdp = null;
++    }
++
++    public synchronized boolean isRunning() {
++        return mUdp != null;
++    }
++
++    /** The address to give dnsmasq as its only server. */
++    public synchronized InetAddress getAddress() {
++        return mAddress.getAddress();
++    }
++
++    /** The bound port, which differs from the configured one when that is 0. */
++    public synchronized int getLocalPort() {
++        return mUdp != null ? mUdp.getLocalPort() : -1;
++    }
++
++    public void setUpstream(@Nullable Network upstream) {
++        mUpstream = upstream;
++    }
++
++    private void serveUdp(DatagramSocket socket) {
++        final byte[] buffer = new byte[MAX_MESSAGE_SIZE];
++        while (!socket.isClosed()) {
++            final DatagramPacket packet = new DatagramPacket(buffer, buffer.length);
++            try {
++                socket.receive(packet);
++            } catch (IOException e) {
++                return;
++            }
++            final byte[] query = Arrays.copyOf(packet.getData(), packet.getLength());
++            final SocketAddress client = packet.getSocketAddress();
++            final int maxSize = maxUdpAnswerSize(query);
++            resolve(query, answer -> sendUdp(socket,
++                    answer.length <= maxSize ? answer : truncated(query), client));
++        }
++    }
++
++    private static void sendUdp(DatagramSocket socket, byte[] answer, SocketAddress client) {
++        try {
++            socket.send(new DatagramPacket(answer, answer.length, client));
++        } catch (IOException e) {
++            Log.w(TAG, "Cannot answer " + client, e);
++        }
++    }
++
++    private void resolve(byte[] query, Consumer<byte[]> reply) {
++        final byte[] servfail = servfail(query);
++        if (servfail == null) return;
++        final Network upstream = mUpstream;
++        if (upstream == null) {
++            reply.accept(servfail);
++            return;
++        }
++        mResolver.query(upstream, query, reply, () -> reply.accept(servfail));
++    }
++
++    /**
++     * The SERVFAIL answer to {@code query}: its header and question only, or null if it is not a
++     * query with one question.
++     */
++    @Nullable
++    static byte[] servfail(@NonNull byte[] query) {
++        return emptyAnswer(query, (byte) 0x80, (byte) (0x80 | RCODE_SERVFAIL));
++    }
++
++    /** The empty answer with the TC bit that sends the client to TCP, as for servfail(). */
++    @Nullable
++    static byte[] truncated(@NonNull byte[] query) {
++        return emptyAnswer(query, (byte) 0x82, (byte) 0x80);
++    }
++
++    /** The largest UDP answer the sender of {@code query} accepts: its EDNS0 size, or 512. */
++    static int maxUdpAnswerSize(@NonNull byte[] query) {
++        int offset = questionEnd(query);
++        if (offset < 0) return MIN_UDP_SIZE;
++        final int records = uint16(query, 6) + uint16(query, 8) + uint16(query, 10);
++        for (int i = 0; i < records; i++) {
++            offset = nameEnd(query, offset);
++            if (offset < 0 || offset + 10 > query.length) return MIN_UDP_SIZE;
++            if (uint16(query, offset) == TYPE_OPT) {
++                return Math.max(MIN_UDP_SIZE, uint16(query, offset + 2));
++            }
++            offset += 10 + uint16(query, offset + 8);
++        }
++        return MIN_UDP_SIZE;
++    }
++
++    @Nullable
++    private static byte[] emptyAnswer(byte[] query, byte flags, byte flagsAndRcode) {
++        final int end = questionEnd(query);
++        if (end < 0) return null;
++        final byte[] answer = Arrays.copyOf(query, end);
++        answer[2] |= flags;
++        answer[3] = flagsAndRcode;
++        Arrays.fill(answer, 6, HEADER_SIZE, (byte) 0);
++        return answer;
++    }
++
++    private static int questionEnd(byte[] query) {
++        if (query.length < HEADER_SIZE || (query[2] & 0x80) != 0) return -1;
++        if (uint16(query, 4) != 1) return -1;
++        final int nameEnd = nameEnd(query, HEADER_SIZE);
++        if (nameEnd < 0 || nameEnd + 4 > query.length) return -1;
++        return nameEnd + 4;
++    }
++
++    private static int nameEnd(byte[] message, int offset) {
++        while (offset < message.length) {
++            final int length = message[offset] & 0xFF;
++            if ((length & 0xC0) == 0xC0) return offset + 2;
++            if ((length & 0xC0) != 0) return -1;
++            offset += length + 1;
++            if (length == 0) return offset;
++        }
++        return -1;
++    }
++
++    private static int uint16(byte[] message, int offset) {
++        return ((message[offset] & 0xFF) << 8) | (message[offset + 1] & 0xFF);
++    }
++}
+diff --git a/Tethering/src/com/android/networkstack/tethering/Tethering.java b/Tethering/src/com/android/networkstack/tethering/Tethering.java
+index ed47522..df9df57 100644
+--- a/Tethering/src/com/android/networkstack/tethering/Tethering.java
++++ b/Tethering/src/com/android/networkstack/tethering/Tethering.java
+@@ -272,6 +272,7 @@ public class Tethering {
+     private final UserManager mUserManager;
+     private final BpfCoordinator mBpfCoordinator;
+     private final TetheringMetrics mTetheringMetrics;
++    private final TetheredDnsForwarder mDnsForwarder;
+     private final WearableConnectionManager mWearableConnectionManager;
+     private int mActiveDataSubId = INVALID_SUBSCRIPTION_ID;
+ 
+@@ -314,6 +315,7 @@ public class Tethering {
+         mLooper = mDeps.makeTetheringLooper();
+         mNotificationUpdater = mDeps.makeNotificationUpdater(mContext, mLooper);
+         mTetheringMetrics = mDeps.makeTetheringMetrics(mContext);
++        mDnsForwarder = mDeps.makeTetheredDnsForwarder();
+         mRequestTracker = new RequestTracker(isTetheringWithSoftApConfigEnabled());
+ 
+         mTetherStates = new ArrayMap<>();
+@@ -2082,11 +2084,15 @@ public class Tethering {
+                     return false;
+                 }
+             }
++            if (!mDnsForwarder.start()) {
++                mLog.w("No local DNS forwarder: tethered DNS goes to the upstream's servers");
++            }
+             mLog.log("SET main tether settings: ON");
+             return true;
+         }
+ 
+         protected boolean turnOffMainTetherSettings() {
++            mDnsForwarder.stop();
+             try {
+                 mNetd.tetherStop();
+             } catch (RemoteException | ServiceSpecificException e) {
+@@ -2171,7 +2177,10 @@ public class Tethering {
+             final Collection<InetAddress> dnses = lp.getDnsServers();
+             // TODO: Properly support the absence of DNS servers.
+             final String[] dnsServers;
+-            if (dnses != null && !dnses.isEmpty()) {
++            if (mDnsForwarder.isRunning()) {
++                mDnsForwarder.setUpstream(network);
++                dnsServers = new String[] {mDnsForwarder.getAddress().getHostAddress()};
++            } else if (dnses != null && !dnses.isEmpty()) {
+                 dnsServers = new String[dnses.size()];
+                 int i = 0;
+                 for (InetAddress dns : dnses) {
+diff --git a/Tethering/src/com/android/networkstack/tethering/TetheringDependencies.java b/Tethering/src/com/android/networkstack/tethering/TetheringDependencies.java
+index 26f3a6b..8f42338 100644
+--- a/Tethering/src/com/android/networkstack/tethering/TetheringDependencies.java
++++ b/Tethering/src/com/android/networkstack/tethering/TetheringDependencies.java
+@@ -23,6 +23,7 @@ import android.bluetooth.BluetoothPan;
+ import android.content.Context;
+ import android.net.ConnectivityManager;
+ import android.net.INetd;
++import android.net.InetAddresses;
+ import android.net.connectivity.ConnectivityInternalApiUtil;
+ import android.net.ip.IpServer;
+ import android.os.Binder;
+@@ -45,6 +46,7 @@ import com.android.networkstack.apishim.common.BluetoothPanShim;
+ import com.android.networkstack.tethering.metrics.TetheringMetrics;
+ import com.android.networkstack.tethering.wear.WearableConnectionManager;
+ 
++import java.net.InetSocketAddress;
+ import java.util.ArrayList;
+ 
+ 
+@@ -54,6 +56,8 @@ import java.util.ArrayList;
+  * @hide
+  */
+ public abstract class TetheringDependencies {
++    private static final String TETHERED_DNS_ADDRESS = "127.0.0.53";
++
+     /**
+      * Make the BpfCoordinator to be used by tethering.
+      */
+@@ -154,6 +158,15 @@ public abstract class TetheringDependencies {
+         return new TetheringNotificationUpdater(ctx, looper);
+     }
+ 
++    /**
++     * Make the forwarder that resolves tethered clients' DNS on the upstream network.
++     */
++    public TetheredDnsForwarder makeTetheredDnsForwarder() {
++        return new TetheredDnsForwarder(
++                new InetSocketAddress(InetAddresses.parseNumericAddress(TETHERED_DNS_ADDRESS), 53),
++                TetheredDnsForwarder.systemResolver());
++    }
++
+     /**
+      * Make tethering thread looper.
+      */
+diff --git a/Tethering/tests/unit/AndroidManifest.xml b/Tethering/tests/unit/AndroidManifest.xml
+index 355342f..775b9a5 100644
+--- a/Tethering/tests/unit/AndroidManifest.xml
++++ b/Tethering/tests/unit/AndroidManifest.xml
+@@ -15,6 +15,7 @@
+ -->
+ <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+           package="com.android.networkstack.tethering.tests.unit">
++    <uses-permission android:name="android.permission.INTERNET" />
+ 
+     <application android:debuggable="true">
+         <uses-library android:name="android.test.runner" />
+diff --git a/Tethering/tests/unit/src/com/android/networkstack/tethering/TetheredDnsForwarderTest.java b/Tethering/tests/unit/src/com/android/networkstack/tethering/TetheredDnsForwarderTest.java
+new file mode 100644
+index 0000000..6577b37
+--- /dev/null
++++ b/Tethering/tests/unit/src/com/android/networkstack/tethering/TetheredDnsForwarderTest.java
+@@ -0,0 +1,233 @@
++/*
++ * Copyright (C) 2026 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.networkstack.tethering;
++
++import static org.junit.Assert.assertArrayEquals;
++import static org.junit.Assert.assertEquals;
++import static org.junit.Assert.assertFalse;
++import static org.junit.Assert.assertNull;
++import static org.junit.Assert.assertTrue;
++
++import android.net.Network;
++
++import androidx.test.filters.SmallTest;
++import androidx.test.runner.AndroidJUnit4;
++
++import org.junit.After;
++import org.junit.Test;
++import org.junit.runner.RunWith;
++
++import java.net.DatagramPacket;
++import java.net.DatagramSocket;
++import java.net.InetAddress;
++import java.net.InetSocketAddress;
++import java.net.ServerSocket;
++import java.util.Arrays;
++import java.util.concurrent.ArrayBlockingQueue;
++import java.util.concurrent.BlockingQueue;
++import java.util.concurrent.TimeUnit;
++
++@RunWith(AndroidJUnit4.class)
++@SmallTest
++public class TetheredDnsForwarderTest {
++    private static final int TIMEOUT_MS = 5000;
++    private static final InetAddress LOOPBACK = InetAddress.getLoopbackAddress();
++    private static final Network UPSTREAM = new Network(101);
++
++    // example.com IN A, id 0x1234, RD, with an EDNS0 OPT record in the additional section.
++    private static final byte[] QUERY = {
++            0x12, 0x34, 0x01, 0x20, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01,
++            0x07, 'e', 'x', 'a', 'm', 'p', 'l', 'e', 0x03, 'c', 'o', 'm', 0x00,
++            0x00, 0x01, 0x00, 0x01,
++            0x00, 0x00, 0x29, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
++    private static final int QUESTION_END = 29;
++    private static final byte[] ANSWER = {0x12, 0x34, (byte) 0x81, (byte) 0x80, 0x00, 0x01};
++
++    private final BlockingQueue<Network> mQueriedNetworks = new ArrayBlockingQueue<>(4);
++    private final BlockingQueue<byte[]> mQueries = new ArrayBlockingQueue<>(4);
++    private boolean mResolverFails;
++    private byte[] mAnswer = ANSWER;
++    private TetheredDnsForwarder mForwarder;
++
++    private void startForwarder(InetSocketAddress address) {
++        mForwarder = new TetheredDnsForwarder(address, (network, query, onAnswer, onFailure) -> {
++            mQueriedNetworks.add(network);
++            mQueries.add(query);
++            if (mResolverFails) {
++                onFailure.run();
++            } else {
++                onAnswer.accept(mAnswer);
++            }
++        });
++        assertTrue(mForwarder.start());
++    }
++
++    private void startForwarder() {
++        startForwarder(new InetSocketAddress(LOOPBACK, 0));
++    }
++
++    @After
++    public void tearDown() {
++        if (mForwarder != null) mForwarder.stop();
++    }
++
++    private byte[] askOverUdp(byte[] query) throws Exception {
++        try (DatagramSocket client = new DatagramSocket()) {
++            client.setSoTimeout(TIMEOUT_MS);
++            client.send(new DatagramPacket(query, query.length, LOOPBACK,
++                    mForwarder.getLocalPort()));
++            final byte[] buffer = new byte[65535];
++            final DatagramPacket reply = new DatagramPacket(buffer, buffer.length);
++            client.receive(reply);
++            return Arrays.copyOf(reply.getData(), reply.getLength());
++        }
++    }
++
++    private static void assertServfailFor(byte[] query, byte[] reply) {
++        assertEquals(QUESTION_END, reply.length);
++        assertEquals(query[0], reply[0]);
++        assertEquals(query[1], reply[1]);
++        assertEquals(0x81, reply[2] & 0xFF);
++        assertEquals(0x82, reply[3] & 0xFF);
++        assertArrayEquals(new byte[] {0, 1, 0, 0, 0, 0, 0, 0}, Arrays.copyOfRange(reply, 4, 12));
++        assertArrayEquals(Arrays.copyOfRange(query, 12, QUESTION_END),
++                Arrays.copyOfRange(reply, 12, QUESTION_END));
++    }
++
++    @Test
++    public void udpQuery_isResolvedOnTheUpstream() throws Exception {
++        startForwarder();
++        mForwarder.setUpstream(UPSTREAM);
++
++        assertArrayEquals(ANSWER, askOverUdp(QUERY));
++        assertEquals(UPSTREAM, mQueriedNetworks.poll(TIMEOUT_MS, TimeUnit.MILLISECONDS));
++        assertArrayEquals(QUERY, mQueries.poll(TIMEOUT_MS, TimeUnit.MILLISECONDS));
++    }
++
++    @Test
++    public void udpQuery_withoutUpstream_isAnsweredWithServfail() throws Exception {
++        startForwarder();
++
++        assertServfailFor(QUERY, askOverUdp(QUERY));
++        assertTrue(mQueries.isEmpty());
++    }
++
++    @Test
++    public void udpQuery_whenTheResolverFails_isAnsweredWithServfail() throws Exception {
++        mResolverFails = true;
++        startForwarder();
++        mForwarder.setUpstream(UPSTREAM);
++
++        assertServfailFor(QUERY, askOverUdp(QUERY));
++    }
++
++    @Test
++    public void udpAnswer_largerThanTheQueryAllows_isTruncated() throws Exception {
++        mAnswer = Arrays.copyOf(ANSWER, 4097);
++        startForwarder();
++        mForwarder.setUpstream(UPSTREAM);
++
++        final byte[] reply = askOverUdp(QUERY);
++
++        assertEquals(QUESTION_END, reply.length);
++        assertEquals(0x83, reply[2] & 0xFF);
++        assertEquals(0x80, reply[3] & 0xFF);
++        assertArrayEquals(Arrays.copyOfRange(QUERY, 12, QUESTION_END),
++                Arrays.copyOfRange(reply, 12, QUESTION_END));
++    }
++
++    @Test
++    public void udpAnswer_ofTheSizeTheQueryAllows_isSentWhole() throws Exception {
++        mAnswer = Arrays.copyOf(ANSWER, 4096);
++        startForwarder();
++        mForwarder.setUpstream(UPSTREAM);
++
++        assertArrayEquals(mAnswer, askOverUdp(QUERY));
++    }
++
++    @Test
++    public void start_leavesThePortToAWildcardListener() throws Exception {
++        startForwarder();
++        final int port = mForwarder.getLocalPort();
++
++        try (ServerSocket tcp = new ServerSocket();
++                DatagramSocket udp = new DatagramSocket(null)) {
++            tcp.setReuseAddress(true);
++            tcp.bind(new InetSocketAddress(port));
++            udp.setReuseAddress(true);
++            udp.bind(new InetSocketAddress(port));
++        }
++    }
++
++    @Test
++    public void start_onATakenPort_failsAndLeavesNothingOpen() throws Exception {
++        try (DatagramSocket taken = new DatagramSocket(new InetSocketAddress(LOOPBACK, 0))) {
++            mForwarder = new TetheredDnsForwarder(
++                    new InetSocketAddress(LOOPBACK, taken.getLocalPort()),
++                    (network, query, onAnswer, onFailure) -> onAnswer.accept(ANSWER));
++
++            assertFalse(mForwarder.start());
++            assertFalse(mForwarder.isRunning());
++        }
++    }
++
++    @Test
++    public void stop_closesTheSockets() throws Exception {
++        startForwarder();
++        final int port = mForwarder.getLocalPort();
++
++        mForwarder.stop();
++
++        assertFalse(mForwarder.isRunning());
++        try (DatagramSocket reused = new DatagramSocket(new InetSocketAddress(LOOPBACK, port))) {
++            assertEquals(port, reused.getLocalPort());
++        }
++    }
++
++    @Test
++    public void servfail_dropsTheAdditionalSection() {
++        assertServfailFor(QUERY, TetheredDnsForwarder.servfail(QUERY));
++    }
++
++    @Test
++    public void servfail_ignoresWhatIsNotAQueryWithOneQuestion() {
++        final byte[] response = QUERY.clone();
++        response[2] |= (byte) 0x80;
++        final byte[] twoQuestions = QUERY.clone();
++        twoQuestions[5] = 2;
++
++        assertNull(TetheredDnsForwarder.servfail(Arrays.copyOf(QUERY, 11)));
++        assertNull(TetheredDnsForwarder.servfail(Arrays.copyOf(QUERY, QUESTION_END - 1)));
++        assertNull(TetheredDnsForwarder.servfail(response));
++        assertNull(TetheredDnsForwarder.servfail(twoQuestions));
++    }
++
++    @Test
++    public void maxUdpAnswerSize_isTheEdnsSizeOrAtLeast512() {
++        final byte[] withoutOpt = Arrays.copyOf(QUERY, QUESTION_END);
++        withoutOpt[11] = 0;
++        final byte[] smallOpt = QUERY.clone();
++        smallOpt[QUESTION_END + 3] = 0;
++        smallOpt[QUESTION_END + 4] = 100;
++
++        assertEquals(4096, TetheredDnsForwarder.maxUdpAnswerSize(QUERY));
++        assertEquals(512, TetheredDnsForwarder.maxUdpAnswerSize(withoutOpt));
++        assertEquals(512, TetheredDnsForwarder.maxUdpAnswerSize(smallOpt));
++        assertEquals(512, TetheredDnsForwarder.maxUdpAnswerSize(
++                Arrays.copyOf(QUERY, QUERY.length - 4)));
++    }
++}
+diff --git a/Tethering/tests/unit/src/com/android/networkstack/tethering/TetheringTest.java b/Tethering/tests/unit/src/com/android/networkstack/tethering/TetheringTest.java
+index ed82373..cf19676 100644
+--- a/Tethering/tests/unit/src/com/android/networkstack/tethering/TetheringTest.java
++++ b/Tethering/tests/unit/src/com/android/networkstack/tethering/TetheringTest.java
+@@ -331,6 +331,7 @@ public class TetheringTest {
+     @Mock private BluetoothPanShim mBluetoothPanShim;
+     @Mock private TetheredInterfaceRequestShim mTetheredInterfaceRequestShim;
+     @Mock private TetheringMetrics mTetheringMetrics;
++    @Mock private TetheredDnsForwarder mDnsForwarder;
+     @Mock private PrivateAddressCoordinator.Dependencies mPrivateAddressCoordinatorDependencies;
+ 
+     private MockIpServerDependencies mIpServerDependencies;
+@@ -612,6 +613,11 @@ public class TetheringTest {
+             return mTetheringMetrics;
+         }
+ 
++        @Override
++        public TetheredDnsForwarder makeTetheredDnsForwarder() {
++            return mDnsForwarder;
++        }
++
+         @Override
+         public BluetoothPanShim makeBluetoothPanShim(BluetoothPan pan) {
+             try {
+@@ -1231,6 +1237,33 @@ public class TetheringTest {
+                 any(), any());
+     }
+ 
++    @Test
++    public void workingMobileUsbTethering_sendsDnsThroughTheForwarder() throws Exception {
++        when(mDnsForwarder.start()).thenReturn(true);
++        when(mDnsForwarder.isRunning()).thenReturn(true);
++        when(mDnsForwarder.getAddress())
++                .thenReturn(InetAddresses.parseNumericAddress("127.0.0.53"));
++        initTetheringOnTestThread();
++
++        runUsbTethering(buildMobileIPv4UpstreamState());
++
++        final InOrder inOrder = inOrder(mDnsForwarder, mNetd);
++        inOrder.verify(mDnsForwarder).setUpstream(new Network(CELLULAR_NETID));
++        inOrder.verify(mNetd).tetherDnsSet(CELLULAR_NETID, new String[] {"127.0.0.53"});
++    }
++
++    @Test
++    public void workingMobileUsbTethering_withoutTheForwarder_sendsDnsUpstream()
++            throws Exception {
++        initTetheringOnTestThread();
++
++        runUsbTethering(buildMobileIPv4UpstreamState());
++
++        verify(mDnsForwarder).start();
++        verify(mDnsForwarder, never()).setUpstream(any());
++        verify(mNetd).tetherDnsSet(CELLULAR_NETID, new String[] {"8.8.4.4", "8.8.8.8"});
++    }
++
+     @Test
+     public void workingMobileUsbTethering_IPv4LegacyDhcp() throws Exception {
+         initTetheringOnTestThread();
+-- 
+2.53.0
+
