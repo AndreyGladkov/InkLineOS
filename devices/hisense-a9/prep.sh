@@ -1,5 +1,5 @@
 set -e
-W=/work/img-v50
+W=/work/img-v51
 mkdir -p $W && cd $W && rm -f public.img public-no-ink.img own.img
 cp ~/lineage-23.2/out/target/product/generic_arm64/system.img system.img
 python3 ~/lineage-23.2/external/avb/avbtool.py erase_footer --image system.img
