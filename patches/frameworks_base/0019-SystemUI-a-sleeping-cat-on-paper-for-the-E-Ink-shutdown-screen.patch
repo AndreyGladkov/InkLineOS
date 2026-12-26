@@ -1,0 +1,265 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrei Gladkov <3080207+AndreyGladkov@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 23:10:10 +0300
+Subject: [PATCH] SystemUI: a sleeping cat on paper for the E-Ink shutdown
+ screen
+
+---
+ .../globalactions/ShutdownUiTest.java         |  41 +++++++
+ .../res/drawable-nodpi/eink_shutdown_cat.png  | Bin 0 -> 778 bytes
+ .../systemui/globalactions/ShutdownUi.java    | 107 ++++++++++++++----
+ 3 files changed, 125 insertions(+), 23 deletions(-)
+ create mode 100644 packages/SystemUI/res/drawable-nodpi/eink_shutdown_cat.png
+
+diff --git a/packages/SystemUI/multivalentTests/src/com/android/systemui/globalactions/ShutdownUiTest.java b/packages/SystemUI/multivalentTests/src/com/android/systemui/globalactions/ShutdownUiTest.java
+index 47267b796e0e..9715e6bcf8af 100644
+--- a/packages/SystemUI/multivalentTests/src/com/android/systemui/globalactions/ShutdownUiTest.java
++++ b/packages/SystemUI/multivalentTests/src/com/android/systemui/globalactions/ShutdownUiTest.java
+@@ -21,6 +21,8 @@ import static junit.framework.Assert.assertNull;
+ 
+ import static org.mockito.ArgumentMatchers.any;
+ import static org.mockito.ArgumentMatchers.eq;
++import static org.mockito.Mockito.doReturn;
++import static org.mockito.Mockito.never;
+ import static org.mockito.Mockito.spy;
+ import static org.mockito.Mockito.verify;
+ import static org.mockito.Mockito.when;
+@@ -29,6 +31,7 @@ import android.content.res.Resources;
+ import android.nearby.NearbyManager;
+ import android.net.platform.flags.Flags;
+ import android.os.PowerManager;
++import android.util.DisplayMetrics;
+ import android.platform.test.annotations.DisableFlags;
+ import android.platform.test.annotations.EnableFlags;
+ import android.testing.TestableLooper;
+@@ -165,4 +168,42 @@ public class ShutdownUiTest extends SysuiTestCase {
+                 eq(com.android.systemui.res.R.color.global_actions_shutdown_ui_text),
+                 any());
+     }
++
++    @TestableLooper.RunWithLooper(setAsMainLooper = true)
++    @Test
++    public void showShutdownUi_onEink_drawsPaperInsteadOfTheScrim() {
++        this.allowTestableLooperAsMainThread();
++
++        Resources mockResources = spy(mContext.getResources());
++        when(mContext.getResources()).thenReturn(mockResources);
++        doReturn(true).when(mockResources).getBoolean(
++                com.android.systemui.customization.R.bool.config_einkKeyguard);
++
++        mShutdownUi.showShutdownUi(false, "test", false);
++
++        verify(mockResources, never()).getFloat(
++                eq(com.android.systemui.res.R.dimen.shutdown_scrim_behind_alpha));
++    }
++
++    @Test
++    public void pixelScale_isTheWholeMultipleThatFitsTheShareOfTheScreen() {
++        assertEquals(3, ShutdownUi.pixelScale(metrics(1080, 1860), 216));
++    }
++
++    @Test
++    public void pixelScale_followsTheShortSideInLandscape() {
++        assertEquals(3, ShutdownUi.pixelScale(metrics(1860, 1080), 216));
++    }
++
++    @Test
++    public void pixelScale_neverShrinksThePicture() {
++        assertEquals(1, ShutdownUi.pixelScale(metrics(120, 200), 216));
++    }
++
++    private static DisplayMetrics metrics(int width, int height) {
++        DisplayMetrics metrics = new DisplayMetrics();
++        metrics.widthPixels = width;
++        metrics.heightPixels = height;
++        return metrics;
++    }
+ }
+diff --git a/packages/SystemUI/res/drawable-nodpi/eink_shutdown_cat.png b/packages/SystemUI/res/drawable-nodpi/eink_shutdown_cat.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..a212a88fd028ffb13330b45897847e7dc79f2fc3
+GIT binary patch
+literal 778
+zcmeAS@N?(olHy`uVBq!ia0vp^H-LB<2asTxn=IGBz`%6T)5S5QV$Rz+Hzz$Z5MbG?
+z{pJ7uJJJpZejO4&rtEdD-SNh>I{~eE{wni0f?G5Xi6nLzxXw`W5nKl5PH{>-^5Vq4
+zduxD#LZ<xDN$dFy!+d506?{=V*2Njj)n|7k!Z6Y6;Kg<cZ8e|HHEAuMI-W>v(<zAD
+z_$zCJ=+PF<qnE%^n$sXEuUrea;R4#B`bod1{E%;}=AkJb)5Ufosq9?c_|MSgbXbp{
+z)#^8rW=m#d>}fow+ne)!*2h;TEkUkI&2Eb+dOTD1keI0O*(k$T8?J=`T|Q-#@_C=5
+z7It=(ACp$szCBZUI`yb#b8n<2N7Uupe=bY_dd=(R+~WEEVP@ag^Cn+sW_6C*nj~{8
+z@J`gN)$i^KHUqsFbZ+O_JomTj<XSZs9n^ehvCiwyo)v3VL6)}4Cl=am7Cq{c9oFMq
+z-TC~y4_9!@UeU+D=lv{5tO`Dwv3f?vlJydEzck7oW#;ZFeR@MnElPUZk>9$!mG2fa
+zzEA4DX?;seZPuowkp1su{&E~=ysf1sCAsa0_`AX!=Ciw|=0zWEsa-3vdij+2w~w!J
+zPII<e^wBQ=`;@gwhxUb?xq5fMubs^+`TiVW>_p8DKlAT)<7>H>zPEQi=a=g<aNUx8
+zbjGGr*S1w0E3)po)d&<YUO(gSmmeoq6)i7%tDUv)gZT9gPmgQ<QK<BNX0q+pr^QRk
+zt${IiYWb#eWms&ZMLrsLN|A$PbGpu>nKi0bE4TlgKf7l0BK~RIjruOt=Vd0Izy2yL
+z`q97gCD#(Je{C{~e44NGS?yl$zLuNT@^fET?d<GWQB|uWcGmo)u77XXoBHp?AARRX
+z|62IZcdf+V6`wwy%u6q-uzO$kyZ-0rzaM_IJE~$P$S>C!Yr5+fS#I`Y$?9DXO5~od
+KelF{r5}E*DM{tt>
+
+literal 0
+HcmV?d00001
+
+diff --git a/packages/SystemUI/src/com/android/systemui/globalactions/ShutdownUi.java b/packages/SystemUI/src/com/android/systemui/globalactions/ShutdownUi.java
+index 8a948d917d75..f5f932d63df8 100644
+--- a/packages/SystemUI/src/com/android/systemui/globalactions/ShutdownUi.java
++++ b/packages/SystemUI/src/com/android/systemui/globalactions/ShutdownUi.java
+@@ -24,21 +24,33 @@ import android.annotation.Nullable;
+ import android.annotation.StringRes;
+ import android.app.Dialog;
+ import android.content.Context;
++import android.content.res.Resources;
++import android.graphics.Bitmap;
++import android.graphics.BitmapFactory;
++import android.graphics.Color;
+ import android.graphics.Typeface;
++import android.graphics.drawable.BitmapDrawable;
++import android.graphics.drawable.ColorDrawable;
++import android.graphics.drawable.Drawable;
+ import android.nearby.NearbyManager;
+ import android.net.platform.flags.Flags;
+ import android.os.PowerManager;
++import android.util.DisplayMetrics;
+ import android.util.Log;
++import android.view.Gravity;
+ import android.view.View;
+ import android.view.ViewGroup;
+ import android.view.Window;
+ import android.view.WindowManager;
++import android.widget.FrameLayout;
++import android.widget.ImageView;
+ import android.widget.ProgressBar;
+ import android.widget.TextView;
+ 
+ import androidx.annotation.VisibleForTesting;
+ 
+ import com.android.internal.R;
++import com.android.keyguard.EinkKeyguard;
+ import com.android.systemui.FontStyles;
+ import com.android.systemui.scrim.ScrimDrawable;
+ 
+@@ -49,6 +61,8 @@ import javax.inject.Inject;
+  */
+ public class ShutdownUi {
+ 
++    private static final float EINK_CAT_SCREEN_SHARE = 0.7f;
++
+     private Context mContext;
+     private NearbyManager mNearbyManager;
+ 
+@@ -66,6 +80,9 @@ public class ShutdownUi {
+      * @return Shutdown dialog.
+      */
+     public Dialog showShutdownUi(boolean isReboot, String reason, boolean rebootCustom) {
++        if (EinkKeyguard.isEnabled(mContext)) {
++            return showEinkShutdownUi(getRebootMessage(isReboot, reason, rebootCustom));
++        }
+         ScrimDrawable background = new ScrimDrawable();
+ 
+         final Dialog d = new Dialog(mContext,
+@@ -75,29 +92,8 @@ public class ShutdownUi {
+                 com.android.systemui.res.R.dimen.shutdown_scrim_behind_alpha);
+         background.setAlpha((int) (backgroundAlpha * 255));
+ 
+-        // Window initialization
+-        Window window = d.getWindow();
+-        window.requestFeature(Window.FEATURE_NO_TITLE);
+-        window.getAttributes().systemUiVisibility |= View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+-                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+-                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+-        // Inflate the decor view, so the attributes below are not overwritten by the theme.
+-        window.getDecorView();
+-        window.getAttributes().width = ViewGroup.LayoutParams.MATCH_PARENT;
+-        window.getAttributes().height = ViewGroup.LayoutParams.MATCH_PARENT;
+-        window.getAttributes().layoutInDisplayCutoutMode = LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+-        window.setType(WindowManager.LayoutParams.TYPE_VOLUME_OVERLAY);
+-        window.getAttributes().setFitInsetsTypes(0 /* types */);
+-        window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+-        window.addFlags(
+-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+-                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+-                        | WindowManager.LayoutParams.FLAG_LAYOUT_INSET_DECOR
+-                        | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+-                        | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+-                        | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
+-        window.setBackgroundDrawable(background);
+-        window.setWindowAnimations(com.android.systemui.res.R.style.Animation_ShutdownUi);
++        setUpWindow(d.getWindow(), background,
++                com.android.systemui.res.R.style.Animation_ShutdownUi);
+ 
+         d.setContentView(getShutdownDialogContent(isReboot));
+         d.setCancelable(false);
+@@ -134,6 +130,71 @@ public class ShutdownUi {
+         return d;
+     }
+ 
++    /**
++     * The panel keeps this frame once the power is gone, so it is drawn as the picture of a phone
++     * that is off: a sleeping cat on paper, with no spinner frozen mid-turn.
++     */
++    private Dialog showEinkShutdownUi(@StringRes int message) {
++        final Dialog d = new Dialog(mContext,
++                com.android.systemui.res.R.style.Theme_SystemUI_Dialog_GlobalActions);
++        setUpWindow(d.getWindow(), new ColorDrawable(Color.WHITE), 0);
++        d.setContentView(sleepingCat(mContext.getString(message)));
++        d.setCancelable(false);
++        d.show();
++        return d;
++    }
++
++    private View sleepingCat(CharSequence description) {
++        Resources res = mContext.getResources();
++        Bitmap cat = BitmapFactory.decodeResource(res,
++                com.android.systemui.res.R.drawable.eink_shutdown_cat);
++        BitmapDrawable picture = new BitmapDrawable(res, cat);
++        picture.setFilterBitmap(false);
++        int scale = pixelScale(res.getDisplayMetrics(), cat.getWidth());
++
++        ImageView image = new ImageView(mContext);
++        image.setImageDrawable(picture);
++        image.setScaleType(ImageView.ScaleType.FIT_XY);
++        image.setContentDescription(description);
++
++        FrameLayout root = new FrameLayout(mContext);
++        root.setBackgroundColor(Color.WHITE);
++        root.addView(image, new FrameLayout.LayoutParams(
++                cat.getWidth() * scale, cat.getHeight() * scale, Gravity.CENTER));
++        return root;
++    }
++
++    /** Whole multiples only: pixel art scaled by a fraction gets pixels of uneven size. */
++    @VisibleForTesting
++    static int pixelScale(DisplayMetrics metrics, int pictureWidth) {
++        int shortSide = Math.min(metrics.widthPixels, metrics.heightPixels);
++        return Math.max(1, (int) (shortSide * EINK_CAT_SCREEN_SHARE / pictureWidth));
++    }
++
++    private static void setUpWindow(Window window, Drawable background, int animations) {
++        window.requestFeature(Window.FEATURE_NO_TITLE);
++        window.getAttributes().systemUiVisibility |= View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
++                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
++                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
++        // Inflate the decor view, so the attributes below are not overwritten by the theme.
++        window.getDecorView();
++        window.getAttributes().width = ViewGroup.LayoutParams.MATCH_PARENT;
++        window.getAttributes().height = ViewGroup.LayoutParams.MATCH_PARENT;
++        window.getAttributes().layoutInDisplayCutoutMode = LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
++        window.setType(WindowManager.LayoutParams.TYPE_VOLUME_OVERLAY);
++        window.getAttributes().setFitInsetsTypes(0 /* types */);
++        window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
++        window.addFlags(
++                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
++                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
++                        | WindowManager.LayoutParams.FLAG_LAYOUT_INSET_DECOR
++                        | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
++                        | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
++                        | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
++        window.setBackgroundDrawable(background);
++        window.setWindowAnimations(animations);
++    }
++
+     /**
+      * Returns the layout resource to use for UI while shutting down.
+      *
+-- 
+2.53.0
+
